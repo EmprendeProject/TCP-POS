@@ -90,7 +90,8 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
 
 export const MOBILE_NAV_ITEMS: NavItem[] = [
   { label: "Inicio", href: "/", icon: LayoutDashboard },
-  { label: "POS", href: "/pos", icon: ShoppingCart },
-  { label: "Pedidos", href: "/orders", icon: ClipboardList },
+  { label: "Balance", href: "/finance/movements", icon: ArrowLeftRight },
+  { label: "TCP AI", href: "/ai", icon: Sparkles },
+  { label: "Deudas", href: "/finance/receivables", icon: ArrowDownLeft },
   { label: "Inventario", href: "/inventory", icon: Boxes },
 ];

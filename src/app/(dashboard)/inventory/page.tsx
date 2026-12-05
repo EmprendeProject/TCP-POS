@@ -2,8 +2,10 @@ import { getAppContext } from "@/lib/auth/context";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   InventoryView,
+  type CategoryOption,
+  type IngredientStockItem,
   type MovementRow,
-  type StockItemView,
+  type ProductInventoryItem,
 } from "@/modules/inventory/inventory-view";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +14,23 @@ export default async function InventoryPage() {
   const ctx = await getAppContext();
   const supabase = await createServerSupabaseClient();
 
-  const [ingRes, prodRes, invRes, movRes] = await Promise.all([
+  const [prodRes, catRes, ingRes, invRes, movRes] = await Promise.all([
+    supabase
+      .from("products")
+      .select(
+        "id, sku, barcode, name, image_url, category_id, product_type, sale_price_usd, calculated_cost_usd, manual_cost_usd, track_inventory, has_recipe, min_stock, is_available"
+      )
+      .eq("business_id", ctx.business.id)
+      .eq("is_active", true)
+      .neq("product_type", "addon")
+      .order("name", { ascending: true }),
+    supabase
+      .from("categories")
+      .select("id, name, color")
+      .eq("business_id", ctx.business.id)
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true }),
     supabase
       .from("ingredients")
       .select(
@@ -20,14 +38,6 @@ export default async function InventoryPage() {
       )
       .eq("business_id", ctx.business.id)
       .eq("is_active", true)
-      .order("name", { ascending: true }),
-    supabase
-      .from("products")
-      .select("id, sku, name, min_stock, calculated_cost_usd, manual_cost_usd")
-      .eq("business_id", ctx.business.id)
-      .eq("is_active", true)
-      .eq("track_inventory", true)
-      .eq("has_recipe", false)
       .order("name", { ascending: true }),
     supabase
       .from("inventories")
@@ -40,8 +50,16 @@ export default async function InventoryPage() {
       )
       .eq("warehouse_id", ctx.warehouse.id)
       .order("created_at", { ascending: false })
-      .limit(80),
+      .limit(100),
   ]);
+
+  const categories: CategoryOption[] = (catRes.data ?? []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    color: c.color || "#E07A16",
+  }));
+
+  const catMap = new Map(categories.map((c) => [c.id, c]));
 
   const invByIng = new Map(
     (invRes.data ?? [])
@@ -55,38 +73,47 @@ export default async function InventoryPage() {
   );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const ingItems: StockItemView[] = (ingRes.data ?? []).map((ing: any) => {
+  const products: ProductInventoryItem[] = (prodRes.data ?? []).map((p: any) => {
+    const inv = invByProd.get(p.id);
+    const cat = p.category_id ? catMap.get(p.category_id) : null;
+    const isDirectStock = Boolean(p.track_inventory) && !p.has_recipe && p.product_type !== "combo";
+    const unitCost = Number(
+      inv?.avg_unit_cost_usd ?? p.calculated_cost_usd ?? p.manual_cost_usd ?? 0
+    );
+
+    return {
+      id: p.id,
+      sku: p.sku,
+      name: p.name,
+      imageUrl: p.image_url,
+      categoryId: p.category_id,
+      categoryName: cat?.name ?? "General",
+      categoryColor: cat?.color ?? "#E07A16",
+      productType: p.product_type,
+      salePriceUsd: Number(p.sale_price_usd ?? 0),
+      unitCostUsd: unitCost,
+      trackInventory: isDirectStock,
+      hasRecipe: Boolean(p.has_recipe),
+      quantityOnHand: Number(inv?.quantity_on_hand ?? 0),
+      minStock: Number(inv?.min_stock ?? p.min_stock ?? 0),
+      isAvailable: Boolean(p.is_available),
+    };
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ingredients: IngredientStockItem[] = (ingRes.data ?? []).map((ing: any) => {
     const inv = invByIng.get(ing.id);
     return {
-      itemType: "ingredient",
       itemId: ing.id,
       name: ing.name,
       sku: ing.sku,
-      categoryLabel: ing.category_label || "Materia prima",
+      categoryLabel: ing.category_label || "Insumo",
       quantityOnHand: Number(inv?.quantity_on_hand ?? 0),
       minStock: Number(inv?.min_stock ?? ing.min_stock ?? 0),
       avgUnitCostUsd: Number(inv?.avg_unit_cost_usd ?? ing.current_unit_cost_usd ?? 0),
       purchaseUnitAbbr: ing.purchase_unit?.abbreviation ?? "un",
       consumptionUnitAbbr: ing.consumption_unit?.abbreviation ?? "un",
       conversionFactor: Number(ing.conversion_factor ?? 1),
-    };
-  });
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const prodItems: StockItemView[] = (prodRes.data ?? []).map((p: any) => {
-    const inv = invByProd.get(p.id);
-    return {
-      itemType: "product",
-      itemId: p.id,
-      name: p.name,
-      sku: p.sku,
-      categoryLabel: "Producto terminado",
-      quantityOnHand: Number(inv?.quantity_on_hand ?? 0),
-      minStock: Number(inv?.min_stock ?? p.min_stock ?? 0),
-      avgUnitCostUsd: Number(inv?.avg_unit_cost_usd ?? p.calculated_cost_usd ?? p.manual_cost_usd ?? 0),
-      purchaseUnitAbbr: "un",
-      consumptionUnitAbbr: "un",
-      conversionFactor: 1,
     };
   });
 
@@ -97,7 +124,9 @@ export default async function InventoryPage() {
       warehouseId={ctx.warehouse.id}
       warehouseName={ctx.warehouse.name}
       exchangeRate={ctx.exchangeRate.rate}
-      items={[...ingItems, ...prodItems]}
+      categories={categories}
+      products={products}
+      ingredients={ingredients}
       movements={(movRes.data ?? []) as unknown as MovementRow[]}
     />
   );

@@ -25,6 +25,7 @@ export default async function HomePage({
 
   const now = new Date();
   const todayStart = startOfDay(now);
+  const yesterdayStart = subDays(todayStart, 1);
   const weekStart = subDays(todayStart, 6);
   const monthStart = startOfMonth(now);
 
@@ -71,7 +72,7 @@ export default async function HomePage({
     .from("expenses")
     .select("amount_usd, incurred_at")
     .eq("business_id", ctx.business.id)
-    .gte("incurred_at", periodStart.toISOString());
+    .gte("incurred_at", (periodStart < todayStart ? periodStart : todayStart).toISOString());
   if (targetBranchId) expQuery = expQuery.eq("branch_id", targetBranchId);
 
   const [salesRes, expRes, accRes, invRes, notifRes, chRes] = await Promise.all([
@@ -106,6 +107,7 @@ export default async function HomePage({
   const allSales = (salesRes.data ?? []) as any[];
 
   let todaySalesUsd = 0;
+  let yesterdaySalesUsd = 0;
   let weekSalesUsd = 0;
   let monthSalesUsd = 0;
   let periodSalesUsd = 0;
@@ -125,6 +127,7 @@ export default async function HomePage({
     const profit = Number(s.gross_profit_usd ?? 0);
 
     if (dt >= todayStart) todaySalesUsd += total;
+    if (dt >= yesterdayStart && dt < todayStart) yesterdaySalesUsd += total;
     if (dt >= weekStart) weekSalesUsd += total;
     if (dt >= monthStart) monthSalesUsd += total;
 
@@ -172,10 +175,14 @@ export default async function HomePage({
     }
   }
 
-  const periodExpensesUsd = (expRes.data ?? []).reduce(
-    (sum, e) => sum + Number(e.amount_usd ?? 0),
-    0
-  );
+  let periodExpensesUsd = 0;
+  let todayExpensesUsd = 0;
+  for (const e of expRes.data ?? []) {
+    const amt = Number(e.amount_usd ?? 0);
+    const dt = new Date(e.incurred_at);
+    if (dt >= periodStart) periodExpensesUsd += amt;
+    if (dt >= todayStart) todayExpensesUsd += amt;
+  }
 
   let availableCashUsd = 0;
   let totalLiquidityUsd = 0;
@@ -221,6 +228,8 @@ export default async function HomePage({
     channelFilter,
     exchangeRate: ctx.exchangeRate.rate,
     todaySalesUsd,
+    yesterdaySalesUsd,
+    todayExpensesUsd,
     weekSalesUsd,
     monthSalesUsd,
     periodSalesUsd,

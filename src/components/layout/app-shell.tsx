@@ -18,7 +18,7 @@ import {
   DollarSign,
   FlaskConical,
   ChevronRight,
-  LayoutGrid,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatRate } from "@/lib/currency";
@@ -79,8 +79,6 @@ export function AppShell({
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
   }
-
-  const isOnPrimaryMobileTab = MOBILE_NAV_ITEMS.some((i) => isActive(i.href));
 
   return (
     <div className="min-h-screen flex bg-[var(--background)] text-[var(--foreground)]">
@@ -331,67 +329,55 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Signature Floating Expandable Pill Bottom Nav (Phone & iPad) */}
+      {/* Floating 5-Slot Bottom Nav (Inicio · Balance · [TCP AI Center] · Deudas · Inventario) */}
       <div className="xl:hidden fixed bottom-3 inset-x-3 z-30 pointer-events-none flex justify-center pb-[env(safe-area-inset-bottom)]">
         <nav
           aria-label="Navegación principal"
-          className="pointer-events-auto w-full max-w-md rounded-full border border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-xl px-2 py-2 shadow-float flex items-center justify-between gap-1"
+          className="pointer-events-auto w-full max-w-md rounded-full border border-[var(--border)] bg-[var(--card)]/96 backdrop-blur-xl px-2.5 py-1.5 shadow-float grid grid-cols-5 items-center"
         >
-          {MOBILE_NAV_ITEMS.map((item) => {
+          {MOBILE_NAV_ITEMS.map((item, idx) => {
             const Icon = item.icon;
             const active = isActive(item.href);
+            const isCenterAi = idx === 2;
+
+            if (isCenterAi) {
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-label={item.label}
+                  className="flex flex-col items-center justify-center -mt-4"
+                >
+                  <span
+                    className={cn(
+                      "h-13 w-13 rounded-full flex items-center justify-center shadow-[0_6px_18px_color-mix(in_srgb,var(--brand)_42%,transparent)] ring-4 ring-[var(--card)] transition-transform active:scale-95",
+                      active
+                        ? "bg-stone-900 text-white dark:bg-white dark:text-stone-950"
+                        : "bg-[var(--brand)] text-white"
+                    )}
+                  >
+                    <Sparkles className="h-5 w-5" />
+                  </span>
+                </Link>
+              );
+            }
+
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center justify-center rounded-full transition-all duration-200 min-h-[44px]",
+                  "flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 min-h-[46px] transition-colors",
                   active
-                    ? "bg-[var(--brand)] text-white pl-1.5 pr-4 gap-2 shadow-[0_4px_14px_color-mix(in_srgb,var(--brand)_35%,transparent)]"
-                    : "h-11 w-11 bg-[var(--brand-soft)] text-[var(--foreground)]/75 hover:text-[var(--brand)]"
+                    ? "text-[var(--brand)] font-bold"
+                    : "text-[var(--muted-foreground)] font-medium hover:text-[var(--foreground)]"
                 )}
               >
-                <span
-                  className={cn(
-                    "flex items-center justify-center rounded-full",
-                    active ? "h-8 w-8 bg-white/20" : ""
-                  )}
-                >
-                  <Icon className="h-[18px] w-[18px]" />
-                </span>
-                {active && (
-                  <span className="text-xs font-bold tracking-tight whitespace-nowrap">
-                    {item.label}
-                  </span>
-                )}
+                <Icon className={cn("h-5 w-5", active && "stroke-[2.4]")} />
+                <span className="text-[10px] leading-none">{item.label}</span>
               </Link>
             );
           })}
-
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className={cn(
-              "flex items-center justify-center rounded-full transition-all duration-200 min-h-[44px] cursor-pointer",
-              !isOnPrimaryMobileTab
-                ? "bg-[var(--brand)] text-white pl-1.5 pr-4 gap-2 shadow-[0_4px_14px_color-mix(in_srgb,var(--brand)_35%,transparent)]"
-                : "h-11 w-11 bg-[var(--brand-soft)] text-[var(--foreground)]/75 hover:text-[var(--brand)]"
-            )}
-          >
-            <span
-              className={cn(
-                "flex items-center justify-center rounded-full",
-                !isOnPrimaryMobileTab ? "h-8 w-8 bg-white/20" : ""
-              )}
-            >
-              <LayoutGrid className="h-[18px] w-[18px]" />
-            </span>
-            {!isOnPrimaryMobileTab && (
-              <span className="text-xs font-bold tracking-tight whitespace-nowrap">
-                Menú
-              </span>
-            )}
-          </button>
         </nav>
       </div>
 
