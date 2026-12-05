@@ -8,7 +8,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] shadow-[0_1px_2px_rgba(0,0,0,0.03)]",
+        "rounded-2xl border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] shadow-soft",
         className
       )}
       {...props}
@@ -43,7 +43,7 @@ export function CardDescription({
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("text-sm text-[var(--muted-foreground)]", className)}
+      className={cn("text-xs sm:text-sm text-[var(--muted-foreground)]", className)}
       {...props}
     />
   );

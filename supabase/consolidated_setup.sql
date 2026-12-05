@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.businesses (
   logo_url TEXT,
   base_currency TEXT NOT NULL DEFAULT 'USD' CHECK (base_currency IN ('USD', 'VES')),
   secondary_currency TEXT NOT NULL DEFAULT 'VES' CHECK (secondary_currency IN ('USD', 'VES')),
-  branding_json JSONB NOT NULL DEFAULT '{"primaryColor": "#EA580C", "accentName": "orange"}'::jsonb,
+  branding_json JSONB NOT NULL DEFAULT '{"primaryColor": "#E07A16", "accentName": "caramel"}'::jsonb,
   active_modules_json JSONB NOT NULL DEFAULT '["pos","orders","kitchen","products","inventory","recipes","purchases","suppliers","finance","customers","employees","branches","reports","ai","automations"]'::jsonb,
   subscription_plan TEXT NOT NULL DEFAULT 'founder' CHECK (subscription_plan IN ('free', 'starter', 'pro', 'enterprise', 'founder')),
   plan_limits_json JSONB NOT NULL DEFAULT '{"maxBranches": 5, "maxEmployees": 25, "maxProducts": 500}'::jsonb,
@@ -2675,3 +2675,20 @@ BEGIN
   RETURN jsonb_build_object('success', TRUE);
 END;
 $$;
+-- ============================================================================
+-- TCP POS - Migration 0007: Explicit Role Grants (Supabase Postgres 17+)
+-- RLS policies in 0005 enforce strict multi-tenant isolation for authenticated.
+-- ============================================================================
+
+GRANT USAGE ON SCHEMA public TO authenticated, service_role;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_role;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO authenticated, service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT EXECUTE ON FUNCTIONS TO authenticated, service_role;

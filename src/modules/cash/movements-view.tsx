@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { ArrowDownLeft, ArrowUpRight, Plus, ArrowLeftRight } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label, SelectNative } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -134,77 +134,69 @@ export function MovementsView({
           }
         />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--muted-foreground)]">
-                    <th className="p-3.5 font-medium">Fecha</th>
-                    <th className="p-3.5 font-medium">Descripción</th>
-                    <th className="p-3.5 font-medium">Categoría / P&amp;L</th>
-                    <th className="p-3.5 font-medium">Cuenta</th>
-                    <th className="p-3.5 font-medium text-right">Monto Orig.</th>
-                    <th className="p-3.5 font-medium text-right">Equiv. USD</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {movements.map((m) => {
-                    const isIn = ["income", "transfer_in", "capital_in"].includes(
-                      m.movement_type
-                    );
-                    return (
-                      <tr key={m.id} className="hover:bg-[var(--muted)]/40">
-                        <td className="p-3.5 text-xs text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">
-                          {format(new Date(m.occurred_at), "dd MMM HH:mm", { locale: es })}
-                        </td>
-                        <td className="p-3.5">
-                          <div className="flex items-center gap-2">
-                            {isIn ? (
-                              <ArrowDownLeft className="h-4 w-4 text-emerald-600 shrink-0" />
-                            ) : (
-                              <ArrowUpRight className="h-4 w-4 text-red-600 shrink-0" />
-                            )}
-                            <span className="font-medium">{m.description}</span>
-                          </div>
-                        </td>
-                        <td className="p-3.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="secondary">
-                              {m.category?.name ?? m.movement_type}
-                            </Badge>
-                            {!m.affects_pnl && (
-                              <Badge variant="outline" className="text-[10px]">
-                                No afecta P&amp;L
-                              </Badge>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-3.5 text-xs text-[var(--muted-foreground)]">
-                          {m.account?.name ?? "—"}
-                        </td>
-                        <td className="p-3.5 text-right tabular-nums text-xs">
-                          {m.currency === "USD"
-                            ? formatUSD(m.amount_original)
-                            : formatVES(m.amount_original)}
-                        </td>
-                        <td
-                          className={`p-3.5 text-right font-semibold tabular-nums ${
-                            isIn
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-red-600 dark:text-red-400"
-                          }`}
-                        >
-                          {isIn ? "+" : "-"}
-                          {formatUSD(m.amount_usd)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
+        <Card className="rounded-3xl overflow-hidden divide-y divide-[var(--border)]">
+          {movements.map((m) => {
+            const isIn = ["income", "transfer_in", "capital_in"].includes(
+              m.movement_type
+            );
+            return (
+              <div
+                key={m.id}
+                className="px-4 sm:px-5 py-4 flex items-center justify-between gap-3 hover:bg-[var(--brand-soft)]/35 transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${
+                      isIn
+                        ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                        : "bg-red-500/12 text-red-600 dark:text-red-400"
+                    }`}
+                  >
+                    {isIn ? (
+                      <ArrowDownLeft className="h-4 w-4" />
+                    ) : (
+                      <ArrowUpRight className="h-4 w-4" />
+                    )}
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-bold text-sm truncate">{m.description}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted-foreground)]">
+                      <span className="tabular-nums">
+                        {format(new Date(m.occurred_at), "dd MMM · HH:mm", { locale: es })}
+                      </span>
+                      <span>· {m.account?.name ?? "Cuenta"}</span>
+                      <Badge variant="brand" className="text-[10px]">
+                        {m.category?.name ?? m.movement_type}
+                      </Badge>
+                      {!m.affects_pnl && (
+                        <Badge variant="outline" className="text-[10px]">
+                          No P&amp;L
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-right tabular-nums shrink-0">
+                  <p
+                    className={`font-bold text-sm sm:text-base ${
+                      isIn
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-red-600 dark:text-red-400"
+                    }`}
+                  >
+                    {isIn ? "+" : "-"}
+                    {formatUSD(m.amount_usd)}
+                  </p>
+                  {m.currency === "VES" && (
+                    <p className="text-[11px] text-[var(--muted-foreground)]">
+                      {formatVES(m.amount_original)}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </Card>
       )}
 

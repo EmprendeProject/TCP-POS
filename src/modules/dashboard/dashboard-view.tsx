@@ -92,7 +92,7 @@ export function DashboardView({ data }: { data: DashboardMetrics }) {
 
         <div className="flex flex-wrap items-center gap-2">
           <SelectNative
-            className="w-36 h-9 text-xs"
+            className="w-36 h-9 text-xs rounded-full shadow-soft"
             value={data.range}
             onChange={(e) => updateFilter("range", e.target.value)}
           >
@@ -103,7 +103,7 @@ export function DashboardView({ data }: { data: DashboardMetrics }) {
           </SelectNative>
 
           <SelectNative
-            className="w-40 h-9 text-xs"
+            className="w-40 h-9 text-xs rounded-full shadow-soft"
             value={data.branchScope}
             onChange={(e) => updateFilter("branch", e.target.value)}
           >
@@ -117,7 +117,7 @@ export function DashboardView({ data }: { data: DashboardMetrics }) {
           </SelectNative>
 
           <SelectNative
-            className="w-40 h-9 text-xs"
+            className="w-40 h-9 text-xs rounded-full shadow-soft"
             value={data.channelFilter}
             onChange={(e) => updateFilter("channel", e.target.value)}
           >
@@ -139,43 +139,51 @@ export function DashboardView({ data }: { data: DashboardMetrics }) {
       </div>
 
       {/* Quick Actions Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Link
           href="/pos"
-          className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-3 hover:border-[var(--brand)] transition-colors"
+          className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-3.5 shadow-soft hover:border-[var(--brand)] transition-colors"
         >
-          <span className="flex items-center gap-2.5 text-xs font-semibold">
-            <ShoppingCart className="h-4 w-4 text-[var(--brand)]" />
+          <span className="flex items-center gap-2.5 text-xs font-bold">
+            <span className="h-8 w-8 rounded-full bg-[var(--brand-tint)] text-[var(--brand-ink)] flex items-center justify-center shrink-0">
+              <ShoppingCart className="h-4 w-4" />
+            </span>
             Nueva venta
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
         </Link>
         <Link
           href="/kitchen"
-          className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-3 hover:border-[var(--brand)] transition-colors"
+          className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-3.5 shadow-soft hover:border-[var(--brand)] transition-colors"
         >
-          <span className="flex items-center gap-2.5 text-xs font-semibold">
-            <ChefHat className="h-4 w-4 text-amber-600" />
+          <span className="flex items-center gap-2.5 text-xs font-bold">
+            <span className="h-8 w-8 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <ChefHat className="h-4 w-4" />
+            </span>
             Cocina KDS
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
         </Link>
         <Link
           href="/finance/accounts"
-          className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-3 hover:border-[var(--brand)] transition-colors"
+          className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-3.5 shadow-soft hover:border-[var(--brand)] transition-colors"
         >
-          <span className="flex items-center gap-2.5 text-xs font-semibold">
-            <Landmark className="h-4 w-4 text-emerald-600" />
+          <span className="flex items-center gap-2.5 text-xs font-bold">
+            <span className="h-8 w-8 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <Landmark className="h-4 w-4" />
+            </span>
             Caja y bancos
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
         </Link>
         <Link
           href="/inventory"
-          className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-3 hover:border-[var(--brand)] transition-colors"
+          className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-3.5 shadow-soft hover:border-[var(--brand)] transition-colors"
         >
-          <span className="flex items-center gap-2.5 text-xs font-semibold">
-            <Boxes className="h-4 w-4 text-blue-600" />
+          <span className="flex items-center gap-2.5 text-xs font-bold">
+            <span className="h-8 w-8 rounded-full bg-sky-500/12 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+              <Boxes className="h-4 w-4" />
+            </span>
             Inventario
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />

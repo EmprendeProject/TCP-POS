@@ -282,17 +282,17 @@ export function ProductsView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setCatModalOpen(true)}>
+          <Button variant="soft" size="sm" onClick={() => setCatModalOpen(true)}>
             <Tag className="h-4 w-4" />
-            Nueva categoría
+            Categoría
           </Button>
-          <Button variant="outline" onClick={() => openNewProduct("combo")}>
+          <Button variant="soft" size="sm" onClick={() => openNewProduct("combo")}>
             <Layers className="h-4 w-4" />
-            Nuevo combo
+            Combo
           </Button>
-          <Button onClick={() => openNewProduct("simple")}>
+          <Button size="sm" onClick={() => openNewProduct("simple")}>
             <Plus className="h-4 w-4" />
-            Nuevo producto
+            Producto
           </Button>
         </div>
       </div>
@@ -300,10 +300,10 @@ export function ProductsView({
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="h-4 w-4 text-[var(--muted-foreground)] absolute left-3 top-3" />
+          <Search className="h-4 w-4 text-[var(--muted-foreground)] absolute left-4 top-3.5" />
           <Input
             placeholder="Buscar por nombre, SKU o código de barras..."
-            className="pl-9"
+            className="pl-11 rounded-full shadow-soft"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

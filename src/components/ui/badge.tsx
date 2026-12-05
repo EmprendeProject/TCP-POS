@@ -3,25 +3,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors",
+  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
   {
     variants: {
       variant: {
-        default: "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900",
+        default: "bg-[var(--foreground)] text-[var(--background)]",
         secondary:
-          "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+          "bg-[var(--brand-soft)] text-[var(--muted-foreground)]",
         brand:
-          "bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] text-[var(--brand)]",
+          "bg-[var(--brand-tint)] text-[var(--brand-ink)]",
         success:
-          "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+          "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
         warning:
-          "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+          "bg-amber-500/15 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300",
         destructive:
-          "bg-red-500/12 text-red-700 dark:text-red-400",
+          "bg-red-500/12 text-red-700 dark:bg-red-500/20 dark:text-red-300",
         info:
-          "bg-blue-500/12 text-blue-700 dark:text-blue-400",
+          "bg-sky-500/12 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300",
         outline:
-          "border border-[var(--border)] text-[var(--foreground)]",
+          "border border-[var(--border)] text-[var(--foreground)] bg-[var(--card)]",
       },
     },
     defaultVariants: {

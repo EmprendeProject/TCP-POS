@@ -39,7 +39,7 @@ export default function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--background)]">
       <div className="w-full max-w-md space-y-5">
         <div className="text-center space-y-2">
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-[var(--brand)] text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          <div className="mx-auto h-14 w-14 rounded-full bg-[var(--brand)] text-white flex items-center justify-center font-bold text-lg shadow-float">
             TCP
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Crear cuenta</h1>

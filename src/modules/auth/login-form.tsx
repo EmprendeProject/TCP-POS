@@ -10,7 +10,15 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { signInAction } from "./actions";
 
-export function LoginForm({ isConfigured }: { isConfigured: boolean }) {
+export function LoginForm({
+  isConfigured,
+  hasValidUrl,
+  hasValidKey,
+}: {
+  isConfigured: boolean;
+  hasValidUrl: boolean;
+  hasValidKey: boolean;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,7 +42,7 @@ export function LoginForm({ isConfigured }: { isConfigured: boolean }) {
     <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--background)]">
       <div className="w-full max-w-md space-y-5">
         <div className="text-center space-y-2">
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-[var(--brand)] text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          <div className="mx-auto h-14 w-14 rounded-full bg-[var(--brand)] text-white flex items-center justify-center font-bold text-lg shadow-float">
             TCP
           </div>
           <h1 className="text-2xl font-bold tracking-tight">TCP POS</h1>
@@ -47,13 +55,20 @@ export function LoginForm({ isConfigured }: { isConfigured: boolean }) {
           <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs space-y-2 text-amber-900 dark:text-amber-200">
             <div className="flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>Falta completar la URL de Supabase en .env.local</span>
+              <span>Configuración de Supabase pendiente en este entorno</span>
             </div>
-            <p className="leading-relaxed">
-              Tus llaves <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> y{" "}
-              <code>SUPABASE_SECRET_KEY</code> ya están guardadas. Solo agrega{" "}
-              <code>NEXT_PUBLIC_SUPABASE_URL=https://TU-REF.supabase.co</code> en{" "}
-              <code>.env.local</code> y ejecuta <code>supabase/consolidated_setup.sql</code> en el SQL Editor de Supabase.
+            <ul className="space-y-1 pl-4 list-disc">
+              <li>
+                <code>NEXT_PUBLIC_SUPABASE_URL</code>:{" "}
+                <strong>{hasValidUrl ? "Detectada" : "Faltante o sin https://"}</strong>
+              </li>
+              <li>
+                <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>:{" "}
+                <strong>{hasValidKey ? "Detectada" : "Faltante"}</strong>
+              </li>
+            </ul>
+            <p className="leading-relaxed opacity-90">
+              Si ya agregaste estas variables en Vercel, recuerda hacer un <strong>Redeploy</strong> (sin caché) para que las variables <code>NEXT_PUBLIC_*</code> se inyecten en el build. En local, verifica <code>.env.local</code> y reinicia <code>npm run dev</code>.
             </p>
           </div>
         )}

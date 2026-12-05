@@ -26,12 +26,12 @@ import {
 } from "./actions";
 
 const COLOR_PRESETS = [
+  "#E07A16",
   "#EA580C",
   "#DC2626",
   "#059669",
   "#2563EB",
-  "#4F46E5",
-  "#18181B",
+  "#1C1917",
 ];
 
 export function SettingsView({
@@ -53,7 +53,7 @@ export function SettingsView({
   const [phone, setPhone] = useState(business.phone ?? "");
   const [address, setAddress] = useState(business.address ?? "");
   const [primaryColor, setPrimaryColor] = useState(
-    business.branding_json?.primaryColor || "#EA580C"
+    business.branding_json?.primaryColor || "#E07A16"
   );
   const [disclaimer, setDisclaimer] = useState(receiptDisclaimer);
   const [isPending, startTransition] = useTransition();

@@ -208,21 +208,21 @@ export function AccountsView({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setTransferModal(true)}>
+          <Button variant="soft" size="sm" onClick={() => setTransferModal(true)}>
             <ArrowLeftRight className="h-4 w-4" />
             Transferir
           </Button>
-          <Button variant="outline" onClick={() => setAccountModal(true)}>
+          <Button variant="soft" size="sm" onClick={() => setAccountModal(true)}>
             <Plus className="h-4 w-4" />
             Nueva cuenta
           </Button>
           {openSession ? (
-            <Button variant="destructive" onClick={() => setCloseModal(true)}>
+            <Button variant="destructive" size="sm" onClick={() => setCloseModal(true)}>
               <Lock className="h-4 w-4" />
               Cerrar y arquear caja
             </Button>
           ) : (
-            <Button onClick={() => setOpenModal(true)}>
+            <Button size="sm" onClick={() => setOpenModal(true)}>
               <LockOpen className="h-4 w-4" />
               Abrir caja
             </Button>
@@ -293,7 +293,7 @@ export function AccountsView({
             <Card key={acc.id}>
               <CardContent className="p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="h-9 w-9 rounded-xl bg-[var(--muted)] flex items-center justify-center">
+                  <div className="h-10 w-10 rounded-full bg-[var(--brand-soft)] flex items-center justify-center">
                     {acc.account_type.startsWith("cash") ? (
                       <Wallet className="h-4 w-4 text-emerald-600" />
                     ) : (

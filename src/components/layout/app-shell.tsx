@@ -18,6 +18,7 @@ import {
   DollarSign,
   FlaskConical,
   ChevronRight,
+  LayoutGrid,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatRate } from "@/lib/currency";
@@ -50,9 +51,11 @@ export function AppShell({
     if (saved === "1") setCollapsed(true);
   }, []);
 
-  // Apply business primary brand color dynamically
+  // Apply business primary brand color dynamically (mapping old default to warm caramel)
   useEffect(() => {
-    const primary = context.business.branding_json?.primaryColor || "#EA580C";
+    const rawColor = context.business.branding_json?.primaryColor;
+    const primary =
+      !rawColor || rawColor.toUpperCase() === "#EA580C" ? "#E07A16" : rawColor;
     document.documentElement.style.setProperty("--brand", primary);
     document.documentElement.style.setProperty("--ring", primary);
   }, [context.business.branding_json?.primaryColor]);
@@ -77,22 +80,24 @@ export function AppShell({
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 
+  const isOnPrimaryMobileTab = MOBILE_NAV_ITEMS.some((i) => isActive(i.href));
+
   return (
     <div className="min-h-screen flex bg-[var(--background)] text-[var(--foreground)]">
-      {/* Desktop Collapsible Sidebar */}
+      {/* Desktop Collapsible Sidebar (xl+ keeps iPad in native touch dock experience) */}
       <aside
         className={cn(
-          "hidden lg:flex flex-col fixed inset-y-0 left-0 z-30 border-r border-[var(--border)] bg-[var(--card)] transition-all duration-200",
-          collapsed ? "w-[72px]" : "w-[256px]"
+          "hidden xl:flex flex-col fixed inset-y-0 left-0 z-30 border-r border-[var(--border)] bg-[var(--card)] transition-all duration-200",
+          collapsed ? "w-[78px]" : "w-[262px]"
         )}
       >
         {/* Brand Header */}
-        <div className="h-15 flex items-center justify-between px-3.5 border-b border-[var(--border)] shrink-0">
+        <div className="h-16 flex items-center justify-between px-4 border-b border-[var(--border)] bg-[var(--header-bg)]/60 shrink-0">
           <Link
             href="/"
-            className="flex items-center gap-2.5 min-w-0 overflow-hidden"
+            className="flex items-center gap-3 min-w-0 overflow-hidden"
           >
-            <div className="h-9 w-9 shrink-0 rounded-xl bg-[var(--brand)] text-white flex items-center justify-center font-bold text-sm shadow-xs">
+            <div className="h-10 w-10 shrink-0 rounded-full bg-[var(--brand)] text-white flex items-center justify-center font-bold text-xs shadow-sm">
               TCP
             </div>
             {!collapsed && (
@@ -101,7 +106,7 @@ export function AppShell({
                   {context.business.name}
                 </p>
                 <p className="text-[11px] text-[var(--muted-foreground)] truncate">
-                  TCP POS · {context.roleName}
+                  {context.roleName}
                 </p>
               </div>
             )}
@@ -110,7 +115,7 @@ export function AppShell({
             <button
               type="button"
               onClick={toggleSidebar}
-              className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              className="rounded-full p-2 text-[var(--muted-foreground)] hover:bg-[var(--brand-soft)] cursor-pointer"
               title="Colapsar menú"
             >
               <PanelLeftClose className="h-4 w-4" />
@@ -119,17 +124,17 @@ export function AppShell({
         </div>
 
         {/* Navigation Groups */}
-        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
           {NAVIGATION_GROUPS.map((group) => (
             <div key={group.title}>
               {!collapsed ? (
-                <p className="px-2.5 mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--muted-foreground)] uppercase">
+                <p className="px-3 mb-1.5 text-[10px] font-bold tracking-wider text-[var(--muted-foreground)]/80 uppercase">
                   {group.title}
                 </p>
               ) : (
-                <div className="my-2 mx-2 border-t border-[var(--border)] first:hidden" />
+                <div className="my-2 mx-3 border-t border-[var(--border)] first:hidden" />
               )}
-              <ul className="space-y-0.5">
+              <ul className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const active = isActive(item.href);
@@ -139,11 +144,11 @@ export function AppShell({
                         href={item.href}
                         title={collapsed ? item.label : undefined}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors",
-                          collapsed && "justify-center px-0",
+                          "flex items-center gap-3 rounded-full px-3 py-2 text-[13px] font-semibold transition-all",
+                          collapsed && "justify-center px-0 h-11 w-11 mx-auto",
                           active
-                            ? "bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] text-[var(--brand)]"
-                            : "text-[var(--muted-foreground)] hover:bg-zinc-100 hover:text-[var(--foreground)] dark:hover:bg-zinc-800/70"
+                            ? "bg-[var(--brand)] text-white shadow-[0_4px_12px_color-mix(in_srgb,var(--brand)_26%,transparent)]"
+                            : "text-[var(--muted-foreground)] hover:bg-[var(--brand-soft)] hover:text-[var(--foreground)]"
                         )}
                       >
                         <Icon className="h-4 w-4 shrink-0" />
@@ -160,20 +165,20 @@ export function AppShell({
         </nav>
 
         {/* Sidebar Footer */}
-        <div className="p-2.5 border-t border-[var(--border)] shrink-0">
+        <div className="p-3 border-t border-[var(--border)] shrink-0">
           {collapsed ? (
             <button
               type="button"
               onClick={toggleSidebar}
-              className="w-full flex items-center justify-center rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              className="w-11 h-11 mx-auto flex items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--muted-foreground)] hover:text-[var(--brand)] cursor-pointer"
               title="Expandir menú"
             >
               <PanelLeftOpen className="h-4 w-4" />
             </button>
           ) : (
-            <div className="flex items-center justify-between gap-2 px-1.5 py-1">
+            <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--brand-soft)]/70 px-3 py-2">
               <div className="min-w-0">
-                <p className="text-xs font-medium truncate">
+                <p className="text-xs font-semibold truncate">
                   {context.user.fullName}
                 </p>
                 <p className="text-[11px] text-[var(--muted-foreground)] truncate">
@@ -183,7 +188,7 @@ export function AppShell({
               <form action={signOutAction}>
                 <button
                   type="submit"
-                  className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
+                  className="rounded-full p-2 text-[var(--muted-foreground)] hover:bg-red-500/12 hover:text-red-600 cursor-pointer"
                   title="Cerrar sesión"
                 >
                   <LogOut className="h-4 w-4" />
@@ -198,48 +203,50 @@ export function AppShell({
       <div
         className={cn(
           "flex-1 flex flex-col min-w-0 transition-all duration-200",
-          collapsed ? "lg:pl-[72px]" : "lg:pl-[256px]"
+          collapsed ? "xl:pl-[78px]" : "xl:pl-[262px]"
         )}
       >
         {/* Demo Mode Explicit Banner */}
         {context.business.is_demo && (
-          <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5 flex items-center justify-between text-xs text-amber-800 dark:text-amber-300">
-            <div className="flex items-center gap-2 font-medium">
+          <div className="bg-[var(--brand-tint)] border-b border-[var(--border)] px-4 py-1.5 flex items-center justify-between text-xs text-[var(--brand-ink)]">
+            <div className="flex items-center gap-2 font-semibold">
               <FlaskConical className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                ENTORNO CON DATOS DE DEMOSTRACIÓN — Separados y removibles desde Configuración.
+              <span className="truncate">
+                MODO DEMO activo — Datos de prueba separados de producción.
               </span>
             </div>
             <Link
               href="/settings"
-              className="font-semibold underline underline-offset-2 shrink-0 ml-2"
+              className="font-bold underline underline-offset-2 shrink-0 ml-2"
             >
-              Gestionar
+              Limpiar
             </Link>
           </div>
         )}
 
-        {/* Sticky Top Bar */}
-        <header className="sticky top-0 z-20 h-15 border-b border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between gap-3">
+        {/* Warm Native App Header */}
+        <header className="sticky top-0 z-20 h-16 border-b border-[var(--border)] bg-[var(--header-bg)]/95 backdrop-blur-md px-3.5 sm:px-6 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            {/* Mobile brand logo */}
-            <Link
-              href="/"
-              className="lg:hidden h-8 w-8 shrink-0 rounded-lg bg-[var(--brand)] text-white flex items-center justify-center font-bold text-xs"
+            {/* Mobile & iPad Drawer Trigger */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="xl:hidden h-10 w-10 shrink-0 rounded-full border border-[var(--border)] bg-[var(--card)] flex items-center justify-center text-[var(--foreground)] shadow-soft active:scale-95 transition-transform cursor-pointer"
+              aria-label="Abrir menú completo"
             >
-              TCP
-            </Link>
+              <Menu className="h-4 w-4" />
+            </button>
 
-            {/* Branch Switcher */}
-            <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs">
-              <Building2 className="h-3.5 w-3.5 text-[var(--muted-foreground)] shrink-0" />
+            {/* Branch Pill */}
+            <div className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs shadow-soft">
+              <Building2 className="h-3.5 w-3.5 text-[var(--brand)] shrink-0" />
               {context.branches.length > 1 ? (
                 <select
                   aria-label="Seleccionar sucursal"
                   value={context.branch.id}
                   disabled={switchingBranch}
                   onChange={(e) => handleBranchChange(e.target.value)}
-                  className="bg-transparent font-medium focus:outline-none max-w-[140px] sm:max-w-[200px] truncate cursor-pointer"
+                  className="bg-transparent font-semibold focus:outline-none max-w-[125px] sm:max-w-[200px] truncate cursor-pointer"
                 >
                   {context.branches.map((br) => (
                     <option key={br.id} value={br.id}>
@@ -248,17 +255,17 @@ export function AppShell({
                   ))}
                 </select>
               ) : (
-                <span className="font-medium truncate max-w-[140px] sm:max-w-[200px]">
+                <span className="font-semibold truncate max-w-[125px] sm:max-w-[200px]">
                   {context.branch.name}
                 </span>
               )}
             </div>
 
             {/* Cash Status Pill */}
-            <Link href="/finance/accounts" className="hidden sm:inline-flex">
+            <Link href="/finance/accounts" className="hidden md:inline-flex">
               <Badge
                 variant={context.openCashSession ? "success" : "warning"}
-                className="cursor-pointer py-1"
+                className="cursor-pointer py-1 px-3"
               >
                 <CircleDot className="h-3 w-3" />
                 {context.openCashSession ? "Caja abierta" : "Caja cerrada"}
@@ -272,38 +279,40 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setRateModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs font-medium hover:border-[var(--brand)] transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--brand)] shadow-soft transition-colors cursor-pointer"
               title="Actualizar tasa de cambio BCV / Manual"
             >
-              <DollarSign className="h-3.5 w-3.5 text-[var(--brand)]" />
-              <span className="hidden sm:inline text-[var(--muted-foreground)]">
-                {context.exchangeRate.source === "custom_manual" ? "Tasa:" : "BCV:"}
+              <span className="h-5 w-5 rounded-full bg-[var(--brand-tint)] text-[var(--brand-ink)] flex items-center justify-center shrink-0">
+                <DollarSign className="h-3 w-3" />
               </span>
-              <span className="tabular-nums font-semibold">
+              <span className="hidden sm:inline text-[var(--muted-foreground)] font-medium">
+                {context.exchangeRate.source === "custom_manual" ? "Tasa" : "BCV"}
+              </span>
+              <span className="tabular-nums font-bold">
                 Bs. {formatRate(context.exchangeRate.rate)}
               </span>
             </button>
 
-            {/* Notifications shortcut */}
+            {/* Notifications Circle */}
             <Link
               href="/automations"
-              className="relative rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="relative h-10 w-10 rounded-full border border-[var(--border)] bg-[var(--card)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--brand)] shadow-soft"
               title="Alertas y notificaciones"
             >
               <Bell className="h-4 w-4" />
               {context.unreadNotifications > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-red-600 text-[10px] font-bold text-white flex items-center justify-center tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-[var(--brand)] text-[10px] font-bold text-white flex items-center justify-center tabular-nums">
                   {context.unreadNotifications > 9 ? "9+" : context.unreadNotifications}
                 </span>
               )}
             </Link>
 
-            {/* Theme toggle */}
+            {/* Theme Circle */}
             {mounted && (
               <button
                 type="button"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                className="h-10 w-10 rounded-full border border-[var(--border)] bg-[var(--card)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--brand)] shadow-soft cursor-pointer"
                 title="Cambiar tema claro/oscuro"
               >
                 {theme === "dark" ? (
@@ -316,15 +325,18 @@ export function AppShell({
           </div>
         </header>
 
-        {/* Main Workspace Container */}
-        <main className="flex-1 p-4 lg:p-6 pb-24 lg:pb-8 max-w-[1600px] w-full mx-auto">
+        {/* Main Workspace Container (extra bottom padding for floating pill dock on mobile/iPad) */}
+        <main className="flex-1 px-3.5 py-4 sm:px-6 sm:py-6 pb-28 xl:pb-10 max-w-[1560px] w-full mx-auto">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar (Native App Feel) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-md px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
-        <div className="grid grid-cols-5 gap-1">
+      {/* Signature Floating Expandable Pill Bottom Nav (Phone & iPad) */}
+      <div className="xl:hidden fixed bottom-3 inset-x-3 z-30 pointer-events-none flex justify-center pb-[env(safe-area-inset-bottom)]">
+        <nav
+          aria-label="Navegación principal"
+          className="pointer-events-auto w-full max-w-md rounded-full border border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-xl px-2 py-2 shadow-float flex items-center justify-between gap-1"
+        >
           {MOBILE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
@@ -333,59 +345,92 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 min-h-[44px] text-[11px] font-medium transition-colors",
+                  "flex items-center justify-center rounded-full transition-all duration-200 min-h-[44px]",
                   active
-                    ? "text-[var(--brand)]"
-                    : "text-[var(--muted-foreground)]"
+                    ? "bg-[var(--brand)] text-white pl-1.5 pr-4 gap-2 shadow-[0_4px_14px_color-mix(in_srgb,var(--brand)_35%,transparent)]"
+                    : "h-11 w-11 bg-[var(--brand-soft)] text-[var(--foreground)]/75 hover:text-[var(--brand)]"
                 )}
               >
-                <Icon className="h-5 w-5" />
-                <span>{item.label}</span>
+                <span
+                  className={cn(
+                    "flex items-center justify-center rounded-full",
+                    active ? "h-8 w-8 bg-white/20" : ""
+                  )}
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                </span>
+                {active && (
+                  <span className="text-xs font-bold tracking-tight whitespace-nowrap">
+                    {item.label}
+                  </span>
+                )}
               </Link>
             );
           })}
+
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 min-h-[44px] text-[11px] font-medium text-[var(--muted-foreground)] cursor-pointer"
+            className={cn(
+              "flex items-center justify-center rounded-full transition-all duration-200 min-h-[44px] cursor-pointer",
+              !isOnPrimaryMobileTab
+                ? "bg-[var(--brand)] text-white pl-1.5 pr-4 gap-2 shadow-[0_4px_14px_color-mix(in_srgb,var(--brand)_35%,transparent)]"
+                : "h-11 w-11 bg-[var(--brand-soft)] text-[var(--foreground)]/75 hover:text-[var(--brand)]"
+            )}
           >
-            <Menu className="h-5 w-5" />
-            <span>Menú</span>
+            <span
+              className={cn(
+                "flex items-center justify-center rounded-full",
+                !isOnPrimaryMobileTab ? "h-8 w-8 bg-white/20" : ""
+              )}
+            >
+              <LayoutGrid className="h-[18px] w-[18px]" />
+            </span>
+            {!isOnPrimaryMobileTab && (
+              <span className="text-xs font-bold tracking-tight whitespace-nowrap">
+                Menú
+              </span>
+            )}
           </button>
-        </div>
-      </nav>
+        </nav>
+      </div>
 
-      {/* Mobile Full Navigation Drawer */}
+      {/* Full Modules Drawer (Phone & iPad) */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
+        <div className="xl:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-stone-950/40 backdrop-blur-[3px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative ml-auto w-[85%] max-w-xs h-full bg-[var(--card)] border-l border-[var(--border)] flex flex-col z-10">
-            <div className="h-15 px-4 border-b border-[var(--border)] flex items-center justify-between">
-              <div>
-                <p className="text-sm font-bold">{context.business.name}</p>
-                <p className="text-xs text-[var(--muted-foreground)]">
-                  {context.user.fullName} · {context.roleName}
-                </p>
+          <div className="relative w-[88%] max-w-sm h-full bg-[var(--card)] border-r border-[var(--border)] flex flex-col z-10 rounded-r-3xl overflow-hidden shadow-2xl">
+            <div className="px-5 py-4 border-b border-[var(--border)] bg-[var(--header-bg)] flex items-center justify-between">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-10 w-10 rounded-full bg-[var(--brand)] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                  TCP
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold truncate">{context.business.name}</p>
+                  <p className="text-xs text-[var(--muted-foreground)] truncate">
+                    {context.user.fullName} · {context.roleName}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="rounded-full p-2 bg-[var(--card)] border border-[var(--border)] cursor-pointer"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-5">
               {NAVIGATION_GROUPS.map((group) => (
                 <div key={group.title}>
-                  <p className="px-2 mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--muted-foreground)] uppercase">
+                  <p className="px-3 mb-2 text-[10px] font-bold tracking-wider text-[var(--muted-foreground)] uppercase">
                     {group.title}
                   </p>
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const active = isActive(item.href);
@@ -395,17 +440,26 @@ export function AppShell({
                           href={item.href}
                           onClick={() => setMobileMenuOpen(false)}
                           className={cn(
-                            "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium",
+                            "flex items-center justify-between rounded-full px-3.5 py-2.5 text-sm font-semibold transition-colors",
                             active
-                              ? "bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] text-[var(--brand)]"
-                              : "text-[var(--foreground)] hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                              ? "bg-[var(--brand)] text-white"
+                              : "text-[var(--foreground)] hover:bg-[var(--brand-soft)]"
                           )}
                         >
                           <span className="flex items-center gap-3">
-                            <Icon className="h-4 w-4" />
+                            <span
+                              className={cn(
+                                "h-8 w-8 rounded-full flex items-center justify-center",
+                                active
+                                  ? "bg-white/20 text-white"
+                                  : "bg-[var(--brand-soft)] text-[var(--brand)]"
+                              )}
+                            >
+                              <Icon className="h-4 w-4" />
+                            </span>
                             {item.label}
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 opacity-40" />
+                          <ChevronRight className="h-4 w-4 opacity-50" />
                         </Link>
                       );
                     })}
@@ -414,7 +468,7 @@ export function AppShell({
               ))}
             </div>
 
-            <div className="p-4 border-t border-[var(--border)]">
+            <div className="p-4 border-t border-[var(--border)] bg-[var(--header-bg)]/50">
               <form action={signOutAction}>
                 <Button type="submit" variant="outline" className="w-full text-red-600">
                   <LogOut className="h-4 w-4" />

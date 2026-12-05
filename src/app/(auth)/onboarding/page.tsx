@@ -10,11 +10,11 @@ import { Input, Label } from "@/components/ui/input";
 import { bootstrapBusinessAction } from "@/modules/auth/actions";
 
 const BRAND_SWATCHES = [
-  { name: "Naranja TCP", hex: "#EA580C" },
+  { name: "Caramelo TCP", hex: "#E07A16" },
+  { name: "Naranja Intenso", hex: "#EA580C" },
   { name: "Rojo Carmesí", hex: "#DC2626" },
   { name: "Esmeralda", hex: "#059669" },
-  { name: "Índigo", hex: "#4F46E5" },
-  { name: "Carbón", hex: "#18181B" },
+  { name: "Carbón Cálido", hex: "#1C1917" },
 ];
 
 export default function OnboardingPage() {
@@ -24,7 +24,7 @@ export default function OnboardingPage() {
   const [taxId, setTaxId] = useState("");
   const [ownerFullName, setOwnerFullName] = useState("");
   const [bcvRate, setBcvRate] = useState("55.00");
-  const [primaryColor, setPrimaryColor] = useState("#EA580C");
+  const [primaryColor, setPrimaryColor] = useState("#E07A16");
   const [loadDemoData, setLoadDemoData] = useState(false);
   const [fetchingBcv, setFetchingBcv] = useState(false);
   const [isPending, startTransition] = useTransition();

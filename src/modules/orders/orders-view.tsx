@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -10,10 +11,13 @@ import {
   Search,
   Printer,
   Ban,
+  Plus,
+  ChefHat,
+  ShoppingCart,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label, SelectNative } from "@/components/ui/input";
+import { Input, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -60,6 +64,13 @@ export interface SaleOrderRecord {
     payment_method?: { name: string } | null;
   }[];
 }
+
+const STATUS_PILLS = [
+  { id: "all", label: "Todas" },
+  { id: "completed", label: "Pagadas" },
+  { id: "pending", label: "Pendientes" },
+  { id: "cancelled", label: "Canceladas" },
+];
 
 export function OrdersView({
   businessName,
@@ -159,150 +170,158 @@ export function OrdersView({
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Pedidos y Ventas</h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
-          Historial completo con tasa histórica congelada, ganancia bruta real, reimpresión de tickets y anulaciones autorizadas.
-        </p>
+    <div className="max-w-4xl mx-auto space-y-5">
+      {/* Header + Quick Pill Actions matching Reference "Transactions" */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Pedidos y Transacciones</h1>
+          <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            Historial con tasa congelada, ganancia bruta real, ticket interno y anulaciones auditadas.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="soft" size="sm" asChild>
+            <Link href="/kitchen">
+              <ChefHat className="h-4 w-4" />
+              Cocina KDS
+            </Link>
+          </Button>
+          <Button size="sm" asChild>
+            <Link href="/pos">
+              <Plus className="h-4 w-4" />
+              Nueva venta
+            </Link>
+          </Button>
+        </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="h-4 w-4 text-[var(--muted-foreground)] absolute left-3 top-3" />
+      {/* Pill Search + Status Pills */}
+      <div className="space-y-3">
+        <div className="relative">
+          <Search className="h-4 w-4 text-[var(--muted-foreground)] absolute left-4 top-3.5" />
           <Input
             placeholder="Buscar por número de venta, cliente o canal..."
-            className="pl-9"
+            className="pl-11 rounded-full shadow-soft"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <SelectNative
-          className="sm:w-48"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="all">Todos los estados</option>
-          <option value="completed">Completadas</option>
-          <option value="pending">Pendientes</option>
-          <option value="cancelled">Canceladas</option>
-        </SelectNative>
+
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {STATUS_PILLS.map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setStatusFilter(pill.id)}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                statusFilter === pill.id
+                  ? "bg-[var(--brand)] text-white"
+                  : "bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]"
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {/* Clean Mobile-First Transaction List */}
       {filtered.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
-          title="No hay pedidos registrados"
-          description="Las ventas registradas desde el Punto de Venta aparecerán aquí con su costo histórico y estado de cocina."
+          title="Sin transacciones registradas"
+          description="Las ventas registradas en el Punto de Venta aparecerán aquí al instante."
+          action={
+            <Button asChild>
+              <Link href="/pos">
+                <ShoppingCart className="h-4 w-4" />
+                Ir al Punto de Venta
+              </Link>
+            </Button>
+          }
         />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--muted-foreground)]">
-                    <th className="p-3.5 font-medium">Venta / Orden</th>
-                    <th className="p-3.5 font-medium">Canal & Cliente</th>
-                    <th className="p-3.5 font-medium">Estado</th>
-                    <th className="p-3.5 font-medium text-right">Total USD / Bs.</th>
-                    <th className="p-3.5 font-medium text-right">Ganancia Bruta</th>
-                    <th className="p-3.5 font-medium text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {filtered.map((s) => {
-                    const ord = s.order?.[0];
-                    return (
-                      <tr key={s.id} className="hover:bg-[var(--muted)]/40">
-                        <td className="p-3.5">
-                          <p className="font-semibold tabular-nums">
-                            {s.sale_number}{" "}
-                            {ord?.order_number && (
-                              <span className="text-[var(--brand)]">{ord.order_number}</span>
-                            )}
-                          </p>
-                          <p className="text-xs text-[var(--muted-foreground)] tabular-nums">
-                            {format(new Date(s.created_at), "dd MMM HH:mm", { locale: es })} · Tasa{" "}
-                            {formatRate(s.exchange_rate_used)}
-                          </p>
-                        </td>
-                        <td className="p-3.5">
-                          <p className="font-medium text-xs">
-                            {s.channel?.name ?? s.order_type}
-                          </p>
-                          <p className="text-xs text-[var(--muted-foreground)]">
-                            {s.customer?.full_name ?? "Cliente general"}
-                          </p>
-                        </td>
-                        <td className="p-3.5">
-                          <div className="flex flex-col gap-1 items-start">
-                            <Badge
-                              variant={
-                                s.status === "completed"
-                                  ? "success"
-                                  : s.status === "pending"
-                                  ? "warning"
-                                  : "destructive"
-                              }
-                            >
-                              {s.status === "completed"
-                                ? "Pagada"
-                                : s.status === "pending"
-                                ? "Pendiente"
-                                : "Cancelada"}
-                            </Badge>
-                            {ord && (
-                              <span className="text-[11px] text-[var(--muted-foreground)]">
-                                Cocina: {ord.kds_status}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-3.5 text-right tabular-nums">
-                          <p className="font-bold">{formatUSD(s.total_usd)}</p>
-                          <p className="text-xs text-[var(--muted-foreground)]">
-                            {formatVES(s.total_ves)}
-                          </p>
-                        </td>
-                        <td className="p-3.5 text-right tabular-nums">
-                          <p className="font-semibold text-emerald-600 dark:text-emerald-400">
-                            {s.status === "cancelled" ? "—" : formatUSD(s.gross_profit_usd)}
-                          </p>
-                          <p className="text-[11px] text-[var(--muted-foreground)]">
-                            Costo: {formatUSD(s.total_cost_usd)}
-                          </p>
-                        </td>
-                        <td className="p-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => openReceipt(s)}
-                              title="Ver / imprimir comprobante o enviar WhatsApp"
-                            >
-                              <Printer className="h-3.5 w-3.5" />
-                            </Button>
-                            {canCancel && s.status !== "cancelled" && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="text-red-600 hover:bg-red-500/10"
-                                onClick={() => setCancelTarget(s)}
-                                title="Anular venta con autorización"
-                              >
-                                <Ban className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
+        <Card className="rounded-3xl overflow-hidden divide-y divide-[var(--border)]">
+          {filtered.map((s) => {
+            const ord = s.order?.[0];
+            return (
+              <div
+                key={s.id}
+                className="px-4 sm:px-5 py-4 flex items-center justify-between gap-3 hover:bg-[var(--brand-soft)]/35 transition-colors"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--brand)] tabular-nums">
+                    <span>{s.sale_number}</span>
+                    {ord?.order_number && <span>· Orden {ord.order_number}</span>}
+                  </div>
+                  <p className="font-bold text-sm sm:text-base truncate">
+                    {s.customer?.full_name || s.channel?.name || "Venta POS"}
+                  </p>
+                  <p className="text-[11px] text-[var(--muted-foreground)] tabular-nums flex flex-wrap items-center gap-x-2">
+                    <span>
+                      {format(new Date(s.created_at), "dd MMM yyyy · hh:mm a", { locale: es })}
+                    </span>
+                    <span>· {s.channel?.name ?? s.order_type}</span>
+                    <span>· Tasa {formatRate(s.exchange_rate_used)}</span>
+                    {s.status !== "cancelled" && (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        · Ganancia {formatUSD(s.gross_profit_usd)}
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                  <div className="text-right tabular-nums">
+                    <p className="font-bold text-sm sm:text-base">
+                      {formatUSD(s.total_usd)}
+                    </p>
+                    <p className="text-[11px] text-[var(--muted-foreground)]">
+                      {formatVES(s.total_ves)}
+                    </p>
+                    <div className="mt-1 flex justify-end">
+                      <Badge
+                        variant={
+                          s.status === "completed"
+                            ? "success"
+                            : s.status === "pending"
+                            ? "warning"
+                            : "destructive"
+                        }
+                      >
+                        {s.status === "completed"
+                          ? "Pagada"
+                          : s.status === "pending"
+                          ? "Pendiente"
+                          : "Cancelada"}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openReceipt(s)}
+                      className="h-8 w-8 rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)] flex items-center justify-center hover:brightness-95 cursor-pointer"
+                      title="Ver / imprimir comprobante o enviar WhatsApp"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                    </button>
+                    {canCancel && s.status !== "cancelled" && (
+                      <button
+                        type="button"
+                        onClick={() => setCancelTarget(s)}
+                        className="h-8 w-8 rounded-full bg-red-500/10 text-red-600 flex items-center justify-center hover:bg-red-500/20 cursor-pointer"
+                        title="Anular venta"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </Card>
       )}
 
@@ -315,7 +334,7 @@ export function OrdersView({
           <DialogHeader>
             <DialogTitle>Anular Venta {cancelTarget?.sale_number}</DialogTitle>
             <DialogDescription>
-              Esta operación genera asientos compensatorios auditados (nunca borra registros) y revierte el saldo de las cuentas acreditadas.
+              Genera asientos compensatorios auditados y revierte el saldo de las cuentas acreditadas.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleConfirmCancel} className="space-y-4">
@@ -323,7 +342,7 @@ export function OrdersView({
               <Label>Motivo de cancelación (obligatorio)</Label>
               <Input
                 required
-                placeholder="Ej. Error de cobro / Cliente canceló antes de preparar"
+                placeholder="Ej. Error de cobro / Cliente canceló"
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
               />
@@ -336,13 +355,13 @@ export function OrdersView({
                 onChange={(e) => setRestoreStock(e.target.checked)}
                 className="h-4 w-4 accent-[var(--brand)]"
               />
-              Reintegrar ingredientes/productos al inventario (desmarcar si el alimento ya fue cocinado)
+              Reintegrar ingredientes/productos al inventario
             </label>
 
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 onClick={() => setCancelTarget(null)}
               >
                 Volver

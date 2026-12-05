@@ -310,7 +310,7 @@ export function TcpAiView({
       </div>
 
       {/* Main Chat Container */}
-      <Card className="flex flex-col min-h-[540px] max-h-[72vh] overflow-hidden">
+      <Card className="flex flex-col min-h-[540px] max-h-[72vh] overflow-hidden rounded-3xl">
         <CardContent className="flex-1 overflow-y-auto p-5 space-y-4">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col justify-center py-4 space-y-6">
@@ -429,15 +429,15 @@ export function TcpAiView({
             e.preventDefault();
             sendQuestion(input);
           }}
-          className="border-t border-[var(--border)] p-3.5 bg-[var(--muted)]/30 flex items-center gap-2"
+          className="border-t border-[var(--border)] p-3.5 bg-[var(--header-bg)]/60 flex items-center gap-2"
         >
           <input
             type="text"
             disabled={loading || !geminiConfigured}
-            placeholder="Pregunta sobre inventario, combos más rentables, punto de equilibrio o simulaciones..."
+            placeholder="Pregunta sobre inventario, combos más rentables, punto de equilibrio..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            className="flex-1 h-11 rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand)] disabled:opacity-50"
+            className="flex-1 h-11 rounded-full border border-[var(--border)] bg-[var(--card)] px-5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand)] disabled:opacity-50"
           />
           <Button
             type="submit"

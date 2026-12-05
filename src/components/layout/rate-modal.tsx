@@ -99,16 +99,16 @@ export function RateModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mb-4 rounded-xl border border-[var(--border)] bg-[var(--muted)]/60 p-3.5 flex items-center justify-between gap-3">
+        <div className="mb-4 rounded-2xl border border-[var(--border)] bg-[var(--brand-soft)] p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-[var(--muted-foreground)]">Tasa activa actual</p>
+            <p className="text-xs text-[var(--muted-foreground)] font-medium">Tasa activa actual</p>
             <p className="text-xl font-bold tabular-nums">
               Bs. {formatRate(currentRate.rate)} <span className="text-xs font-normal text-[var(--muted-foreground)]">/ $1</span>
             </p>
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="soft"
             size="sm"
             onClick={handleSyncBcv}
             disabled={syncing}

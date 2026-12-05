@@ -269,11 +269,11 @@ export function RecipesView({
 
       {/* Tabs & Margin Target Simulator */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 w-fit">
+        <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--card)] p-1 w-fit shadow-soft">
           <button
             type="button"
             onClick={() => setTab("recipes")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               tab === "recipes"
                 ? "bg-[var(--brand)] text-white"
                 : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
@@ -284,7 +284,7 @@ export function RecipesView({
           <button
             type="button"
             onClick={() => setTab("ingredients")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               tab === "ingredients"
                 ? "bg-[var(--brand)] text-white"
                 : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"

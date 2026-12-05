@@ -16,16 +16,19 @@ export function DialogContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] animate-in fade-in-0" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-stone-950/40 backdrop-blur-[3px] animate-in fade-in-0" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl focus:outline-none",
+          "fixed z-50 w-full sm:w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto",
+          "bottom-0 left-0 right-0 rounded-t-3xl sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl",
+          "border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-2xl focus:outline-none",
           className
         )}
         {...props}
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border)] sm:hidden" />
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
+        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-full p-2 text-[var(--muted-foreground)] bg-[var(--brand-soft)] hover:brightness-95 cursor-pointer">
           <X className="h-4 w-4" />
           <span className="sr-only">Cerrar</span>
         </DialogPrimitive.Close>
@@ -38,7 +41,7 @@ export function DialogHeader({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mb-4 space-y-1 pr-6", className)} {...props} />;
+  return <div className={cn("mb-4 space-y-1 pr-9", className)} {...props} />;
 }
 
 export function DialogTitle({
@@ -47,7 +50,7 @@ export function DialogTitle({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn("text-lg font-semibold tracking-tight", className)}
+      className={cn("text-lg font-bold tracking-tight", className)}
       {...props}
     />
   );
@@ -59,7 +62,7 @@ export function DialogDescription({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn("text-sm text-[var(--muted-foreground)]", className)}
+      className={cn("text-xs sm:text-sm text-[var(--muted-foreground)]", className)}
       {...props}
     />
   );

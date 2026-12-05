@@ -13,6 +13,7 @@ import {
   DollarSign,
   History,
   Plus,
+  Package,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -56,18 +57,21 @@ export interface MovementRow {
   product?: { name: string } | null;
 }
 
-const MOVEMENT_LABELS: Record<string, { label: string; variant: "success" | "destructive" | "warning" | "info" | "secondary" }> = {
+const MOVEMENT_LABELS: Record<
+  string,
+  { label: string; variant: "success" | "destructive" | "warning" | "info" | "secondary" }
+> = {
   sale_deduction: { label: "Venta POS", variant: "secondary" },
   sale_return: { label: "Devolución", variant: "info" },
   purchase_in: { label: "Compra", variant: "success" },
-  manual_in: { label: "Entrada manual", variant: "success" },
-  manual_out: { label: "Salida manual", variant: "warning" },
-  waste: { label: "Desperdicio / Merma", variant: "destructive" },
+  manual_in: { label: "Entrada", variant: "success" },
+  manual_out: { label: "Salida", variant: "warning" },
+  waste: { label: "Merma", variant: "destructive" },
   damaged: { label: "Dañado", variant: "destructive" },
   expired: { label: "Vencido", variant: "destructive" },
   physical_count: { label: "Conteo físico", variant: "info" },
-  transfer_in: { label: "Transferencia (+)", variant: "info" },
-  transfer_out: { label: "Transferencia (-)", variant: "warning" },
+  transfer_in: { label: "Transfer (+)", variant: "info" },
+  transfer_out: { label: "Transfer (-)", variant: "warning" },
 };
 
 export function InventoryView({
@@ -107,13 +111,16 @@ export function InventoryView({
       (sum, i) => sum + Math.max(i.quantityOnHand, 0) * i.avgUnitCostUsd,
       0
     );
-    const lowCount = items.filter((i) => i.minStock > 0 && i.quantityOnHand <= i.minStock).length;
+    const lowCount = items.filter(
+      (i) => i.minStock > 0 && i.quantityOnHand <= i.minStock
+    ).length;
     return { totalValuation, lowCount, totalRefs: items.length };
   }, [items]);
 
   const filteredItems = useMemo(() => {
     return items.filter((i) => {
-      if (filterMode === "low" && !(i.minStock > 0 && i.quantityOnHand <= i.minStock)) return false;
+      if (filterMode === "low" && !(i.minStock > 0 && i.quantityOnHand <= i.minStock))
+        return false;
       if (filterMode === "ingredient" && i.itemType !== "ingredient") return false;
       if (filterMode === "product" && i.itemType !== "product") return false;
       if (search.trim()) {
@@ -166,7 +173,7 @@ export function InventoryView({
       });
       if (res.error) toast.error(res.error);
       else {
-        toast.success("Inventario actualizado y movimiento registrado en Kardex");
+        toast.success("Inventario actualizado y registrado en Kardex");
         setModalOpen(false);
         router.refresh();
       }
@@ -182,12 +189,12 @@ export function InventoryView({
       : Number(inputQty || 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-5xl mx-auto space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Inventario Inteligente</h1>
-          <p className="text-sm text-[var(--muted-foreground)]">
-            Almacén activo: <strong>{warehouseName}</strong> · Conversión automática compra → consumo, control de mermas y valoración real.
+          <h1 className="text-2xl font-bold tracking-tight">Inventario</h1>
+          <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            {warehouseName} · Conversión automática compra → consumo, mermas y valoración real.
           </p>
         </div>
         {items.length > 0 && (
@@ -198,275 +205,277 @@ export function InventoryView({
         )}
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card>
           <CardContent className="p-4 space-y-1">
-            <p className="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5">
+            <p className="text-[11px] font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
               <DollarSign className="h-3.5 w-3.5 text-emerald-600" />
-              Valoración Inventario
+              Valoración
             </p>
-            <p className="text-xl font-bold tabular-nums">{formatUSD(stats.totalValuation)}</p>
-            <p className="text-xs text-[var(--muted-foreground)] tabular-nums">
+            <p className="text-lg sm:text-xl font-bold tabular-nums">
+              {formatUSD(stats.totalValuation)}
+            </p>
+            <p className="text-[11px] text-[var(--muted-foreground)] tabular-nums">
               {formatVES(usdToVes(stats.totalValuation, exchangeRate))}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 space-y-1">
-            <p className="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5">
+            <p className="text-[11px] font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
               <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-              Alertas Stock Bajo
+              Stock Bajo
             </p>
-            <p className="text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+            <p className="text-lg sm:text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
               {stats.lowCount}
             </p>
-            <p className="text-xs text-[var(--muted-foreground)]">Requieren reposición</p>
+            <p className="text-[11px] text-[var(--muted-foreground)]">Por reponer</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 space-y-1">
-            <p className="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5">
+            <p className="text-[11px] font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
               <Boxes className="h-3.5 w-3.5 text-[var(--brand)]" />
-              Ítems Controlados
+              Referencias
             </p>
-            <p className="text-xl font-bold tabular-nums">{stats.totalRefs}</p>
-            <p className="text-xs text-[var(--muted-foreground)]">Materias primas y terminados</p>
+            <p className="text-lg sm:text-xl font-bold tabular-nums">{stats.totalRefs}</p>
+            <p className="text-[11px] text-[var(--muted-foreground)]">Activas</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 space-y-1">
-            <p className="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5">
-              <History className="h-3.5 w-3.5 text-blue-600" />
-              Movimientos Kardex
+            <p className="text-[11px] font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
+              <History className="h-3.5 w-3.5 text-sky-600" />
+              Kardex
             </p>
-            <p className="text-xl font-bold tabular-nums">{movements.length}</p>
-            <p className="text-xs text-[var(--muted-foreground)]">Últimos registros auditados</p>
+            <p className="text-lg sm:text-xl font-bold tabular-nums">{movements.length}</p>
+            <p className="text-[11px] text-[var(--muted-foreground)]">Movimientos</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Tabs & Filters */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 w-fit">
-          <button
-            type="button"
-            onClick={() => setTab("stock")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
-              tab === "stock"
-                ? "bg-[var(--brand)] text-white"
-                : "text-[var(--muted-foreground)]"
-            }`}
-          >
-            Existencias ({items.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("kardex")}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
-              tab === "kardex"
-                ? "bg-[var(--brand)] text-white"
-                : "text-[var(--muted-foreground)]"
-            }`}
-          >
-            Historial Kardex ({movements.length})
-          </button>
+      {/* Tabs + Search & Filter Pills */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--card)] p-1 shadow-soft">
+            <button
+              type="button"
+              onClick={() => setTab("stock")}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                tab === "stock"
+                  ? "bg-[var(--brand)] text-white"
+                  : "text-[var(--muted-foreground)]"
+              }`}
+            >
+              Existencias ({items.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("kardex")}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                tab === "kardex"
+                  ? "bg-[var(--brand)] text-white"
+                  : "text-[var(--muted-foreground)]"
+              }`}
+            >
+              Kardex ({movements.length})
+            </button>
+          </div>
+
+          {tab === "stock" && (
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {[
+                { id: "all", label: "Todos" },
+                { id: "low", label: "Stock bajo" },
+                { id: "ingredient", label: "Insumos" },
+                { id: "product", label: "Terminados" },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFilterMode(f.id as typeof filterMode)}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                    filterMode === f.id
+                      ? "bg-[var(--brand-tint)] text-[var(--brand-ink)]"
+                      : "bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {tab === "stock" && (
-          <div className="flex flex-col sm:flex-row gap-2 flex-1 md:max-w-lg">
-            <div className="relative flex-1">
-              <Search className="h-4 w-4 text-[var(--muted-foreground)] absolute left-3 top-3" />
-              <Input
-                placeholder="Buscar insumo o producto..."
-                className="pl-9"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <SelectNative
-              className="sm:w-44"
-              value={filterMode}
-              onChange={(e) =>
-                setFilterMode(
-                  e.target.value as "all" | "low" | "ingredient" | "product"
-                )
-              }
-            >
-              <option value="all">Todos</option>
-              <option value="low">Solo stock bajo</option>
-              <option value="ingredient">Materias primas</option>
-              <option value="product">Productos terminados</option>
-            </SelectNative>
+          <div className="relative">
+            <Search className="h-4 w-4 text-[var(--muted-foreground)] absolute left-4 top-3.5" />
+            <Input
+              placeholder="Buscar insumo, SKU o categoría..."
+              className="pl-11 rounded-full shadow-soft"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
         )}
       </div>
 
+      {/* Reference-style Clean Inventory List Cards */}
       {tab === "stock" ? (
         filteredItems.length === 0 ? (
           <EmptyState
             icon={Boxes}
             title="Sin ítems en inventario"
-            description="Crea materias primas en Recetas y Costos o productos terminados con control de inventario para ver sus existencias."
+            description="Crea materias primas en Recetas y Costos o productos con control de inventario."
           />
         ) : (
-          <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--muted-foreground)]">
-                    <th className="p-3.5 font-medium">Ítem</th>
-                    <th className="p-3.5 font-medium">Tipo</th>
-                    <th className="p-3.5 font-medium text-right">Stock Actual</th>
-                    <th className="p-3.5 font-medium text-right">Stock Mín.</th>
-                    <th className="p-3.5 font-medium text-right">Valoración</th>
-                    <th className="p-3.5 font-medium text-center">Estado</th>
-                    <th className="p-3.5 font-medium text-right">Acción</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {filteredItems.map((i) => {
-                    const isOut = i.quantityOnHand <= 0;
-                    const isLow = i.minStock > 0 && i.quantityOnHand <= i.minStock;
-                    const equivPurchase =
-                      i.conversionFactor > 1
-                        ? i.quantityOnHand / i.conversionFactor
-                        : null;
-                    const valuation = Math.max(i.quantityOnHand, 0) * i.avgUnitCostUsd;
+          <Card className="rounded-3xl overflow-hidden divide-y divide-[var(--border)]">
+            {filteredItems.map((i) => {
+              const isOut = i.quantityOnHand <= 0;
+              const isLow = i.minStock > 0 && i.quantityOnHand <= i.minStock;
+              const equivPurchase =
+                i.conversionFactor > 1
+                  ? i.quantityOnHand / i.conversionFactor
+                  : null;
+              const valuation = Math.max(i.quantityOnHand, 0) * i.avgUnitCostUsd;
 
-                    return (
-                      <tr key={`${i.itemType}-${i.itemId}`} className="hover:bg-[var(--muted)]/40">
-                        <td className="p-3.5">
-                          <p className="font-medium">{i.name}</p>
-                          <p className="text-xs text-[var(--muted-foreground)]">
-                            {i.categoryLabel} {i.sku ? `· ${i.sku}` : ""}
-                          </p>
-                        </td>
-                        <td className="p-3.5">
-                          <Badge variant="secondary">
-                            {i.itemType === "ingredient" ? "Insumo" : "Terminado"}
+              return (
+                <div
+                  key={`${i.itemType}-${i.itemId}`}
+                  className="p-4 sm:px-5 hover:bg-[var(--brand-soft)]/35 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                    <div className="h-11 w-11 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                      <Package className="h-5 w-5" />
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-bold text-sm sm:text-base truncate">{i.name}</p>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="brand">{i.categoryLabel}</Badge>
+                          <Badge
+                            variant={isOut ? "destructive" : isLow ? "warning" : "success"}
+                          >
+                            {isOut ? "Agotado" : isLow ? "Bajo" : "Óptimo"}
                           </Badge>
-                        </td>
-                        <td className="p-3.5 text-right tabular-nums">
+                        </div>
+                      </div>
+
+                      {/* 3-metric inline row matching Reference Inventory screen */}
+                      <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
+                        <div>
+                          <p className="text-[10px] text-[var(--muted-foreground)]">Stock</p>
                           <p className="font-bold">
                             {formatQty(i.quantityOnHand, i.consumptionUnitAbbr)}
                           </p>
                           {equivPurchase !== null && (
-                            <p className="text-[11px] text-[var(--muted-foreground)]">
+                            <p className="text-[10px] text-[var(--muted-foreground)]">
                               ≈ {formatQty(equivPurchase, i.purchaseUnitAbbr)}
                             </p>
                           )}
-                        </td>
-                        <td className="p-3.5 text-right tabular-nums text-xs text-[var(--muted-foreground)]">
-                          {formatQty(i.minStock, i.consumptionUnitAbbr)}
-                        </td>
-                        <td className="p-3.5 text-right tabular-nums font-medium">
-                          {formatUSD(valuation)}
-                        </td>
-                        <td className="p-3.5 text-center">
-                          <Badge
-                            variant={
-                              isOut ? "destructive" : isLow ? "warning" : "success"
-                            }
-                          >
-                            {isOut ? "Agotado" : isLow ? "Bajo" : "Óptimo"}
-                          </Badge>
-                        </td>
-                        <td className="p-3.5 text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openMovementModal(i)}
-                          >
-                            <ArrowDownUp className="h-3.5 w-3.5" />
-                            Ajustar
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-[var(--muted-foreground)]">Mínimo</p>
+                          <p className="font-semibold text-[var(--muted-foreground)]">
+                            {formatQty(i.minStock, i.consumptionUnitAbbr)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-[var(--muted-foreground)]">Valor</p>
+                          <p className="font-bold text-[var(--brand)]">
+                            {formatUSD(valuation)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant="soft"
+                    onClick={() => openMovementModal(i)}
+                    className="sm:shrink-0 self-end sm:self-center"
+                  >
+                    <ArrowDownUp className="h-3.5 w-3.5" />
+                    Ajustar
+                  </Button>
+                </div>
+              );
+            })}
           </Card>
         )
       ) : movements.length === 0 ? (
         <EmptyState
           icon={History}
-          title="Sin movimientos de inventario aún"
-          description="Cada venta POS, compra, ajuste o merma quedará registrada aquí de forma inmutable."
+          title="Sin movimientos en Kardex"
+          description="Cada venta POS, compra o merma quedará registrada aquí de forma inmutable."
         />
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--muted-foreground)]">
-                  <th className="p-3.5 font-medium">Fecha</th>
-                  <th className="p-3.5 font-medium">Ítem</th>
-                  <th className="p-3.5 font-medium">Movimiento</th>
-                  <th className="p-3.5 font-medium text-right">Variación</th>
-                  <th className="p-3.5 font-medium text-right">Saldo Final</th>
-                  <th className="p-3.5 font-medium">Nota / Referencia</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {movements.map((m) => {
-                  const meta = MOVEMENT_LABELS[m.movement_type] ?? {
-                    label: m.movement_type,
-                    variant: "secondary" as const,
-                  };
-                  const itemName =
-                    m.item_type === "ingredient"
-                      ? m.ingredient?.name ?? "Ingrediente"
-                      : m.product?.name ?? "Producto";
-                  const unit =
-                    m.item_type === "ingredient"
-                      ? m.ingredient?.consumption_unit?.abbreviation ?? ""
-                      : "un";
-                  const delta = Number(m.quantity_delta);
+        <Card className="rounded-3xl overflow-hidden divide-y divide-[var(--border)]">
+          {movements.map((m) => {
+            const meta = MOVEMENT_LABELS[m.movement_type] ?? {
+              label: m.movement_type,
+              variant: "secondary" as const,
+            };
+            const itemName =
+              m.item_type === "ingredient"
+                ? m.ingredient?.name ?? "Ingrediente"
+                : m.product?.name ?? "Producto";
+            const unit =
+              m.item_type === "ingredient"
+                ? m.ingredient?.consumption_unit?.abbreviation ?? ""
+                : "un";
+            const delta = Number(m.quantity_delta);
 
-                  return (
-                    <tr key={m.id} className="hover:bg-[var(--muted)]/40">
-                      <td className="p-3.5 text-xs text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">
-                        {format(new Date(m.created_at), "dd MMM HH:mm", { locale: es })}
-                      </td>
-                      <td className="p-3.5 font-medium">{itemName}</td>
-                      <td className="p-3.5">
-                        <Badge variant={meta.variant}>{meta.label}</Badge>
-                      </td>
-                      <td
-                        className={`p-3.5 text-right font-semibold tabular-nums ${
-                          delta >= 0
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-red-600 dark:text-red-400"
-                        }`}
-                      >
-                        {delta > 0 ? "+" : ""}
-                        {formatQty(delta, unit)}
-                      </td>
-                      <td className="p-3.5 text-right tabular-nums text-xs">
-                        {formatQty(m.balance_after, unit)}
-                      </td>
-                      <td className="p-3.5 text-xs text-[var(--muted-foreground)] max-w-xs truncate">
-                        {m.notes || "—"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            return (
+              <div
+                key={m.id}
+                className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <Badge variant={meta.variant}>{meta.label}</Badge>
+                    <span className="text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                      {format(new Date(m.created_at), "dd MMM · HH:mm", { locale: es })}
+                    </span>
+                  </div>
+                  <p className="font-bold text-sm truncate">{itemName}</p>
+                  {m.notes && (
+                    <p className="text-xs text-[var(--muted-foreground)] truncate">
+                      {m.notes}
+                    </p>
+                  )}
+                </div>
+
+                <div className="text-right tabular-nums shrink-0">
+                  <p
+                    className={`font-bold text-sm ${
+                      delta >= 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-red-600 dark:text-red-400"
+                    }`}
+                  >
+                    {delta > 0 ? "+" : ""}
+                    {formatQty(delta, unit)}
+                  </p>
+                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                    Saldo: {formatQty(m.balance_after, unit)}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
         </Card>
       )}
 
-      {/* Movement Modal */}
+      {/* Movement Bottom Sheet / Modal */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Movimiento de Inventario</DialogTitle>
             <DialogDescription>
-              Registra compras, ajustes, mermas o conteos físicos con trazabilidad completa en Kardex.
+              Compras, ajustes, mermas o conteos físicos con trazabilidad automática en Kardex.
             </DialogDescription>
           </DialogHeader>
 
@@ -477,12 +486,16 @@ export function InventoryView({
                 value={selectedItem ? `${selectedItem.itemType}:${selectedItem.itemId}` : ""}
                 onChange={(e) => {
                   const [t, id] = e.target.value.split(":");
-                  const found = items.find((i) => i.itemType === t && i.itemId === id) ?? null;
+                  const found =
+                    items.find((i) => i.itemType === t && i.itemId === id) ?? null;
                   setSelectedItem(found);
                 }}
               >
                 {items.map((i) => (
-                  <option key={`${i.itemType}:${i.itemId}`} value={`${i.itemType}:${i.itemId}`}>
+                  <option
+                    key={`${i.itemType}:${i.itemId}`}
+                    value={`${i.itemType}:${i.itemId}`}
+                  >
                     {i.name} (Actual: {formatQty(i.quantityOnHand, i.consumptionUnitAbbr)})
                   </option>
                 ))}
@@ -511,7 +524,7 @@ export function InventoryView({
               selectedItem.itemType === "ingredient" &&
               selectedItem.conversionFactor > 1 &&
               movementType !== "physical_count" && (
-                <label className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)]/50 p-2.5 text-xs cursor-pointer">
+                <label className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--brand-soft)] p-3 text-xs cursor-pointer">
                   <input
                     type="checkbox"
                     checked={usePurchaseUnit}
@@ -519,7 +532,8 @@ export function InventoryView({
                     className="h-4 w-4 accent-[var(--brand)]"
                   />
                   <span>
-                    Ingresar en unidad de compra (<strong>{selectedItem.purchaseUnitAbbr}</strong>) → convierte ×{selectedItem.conversionFactor} a{" "}
+                    Ingresar en <strong>{selectedItem.purchaseUnitAbbr}</strong> → convierte ×
+                    {selectedItem.conversionFactor} a{" "}
                     <strong>{selectedItem.consumptionUnitAbbr}</strong>
                   </span>
                 </label>
@@ -543,7 +557,7 @@ export function InventoryView({
                   step="0.01"
                   min="0"
                   required
-                  className="tabular-nums font-semibold"
+                  className="tabular-nums font-bold"
                   value={inputQty}
                   onChange={(e) => setInputQty(e.target.value)}
                 />
@@ -572,9 +586,9 @@ export function InventoryView({
             </div>
 
             {selectedItem && movementType !== "physical_count" && (
-              <div className="rounded-lg bg-[var(--muted)]/60 p-2.5 text-xs tabular-nums">
+              <div className="rounded-2xl bg-[var(--brand-soft)] p-3 text-xs tabular-nums">
                 Impacto exacto en almacén:{" "}
-                <strong>
+                <strong className="text-[var(--brand-ink)]">
                   {["purchase_in", "manual_in"].includes(movementType) ? "+" : "-"}
                   {formatQty(previewConvertedQty, selectedItem.consumptionUnitAbbr)}
                 </strong>
@@ -584,18 +598,18 @@ export function InventoryView({
             <div className="space-y-1.5">
               <Label>Motivo / Nota</Label>
               <Input
-                placeholder="Ej. Compra factura #102 o merma fin de turno"
+                placeholder="Ej. Compra factura #102 o merma"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>
 
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
                 Cancelar
               </Button>
               <Button type="submit" disabled={isPending}>
-                {isPending ? "Aplicando..." : "Confirmar movimiento"}
+                {isPending ? "Aplicando..." : "Confirmar"}
               </Button>
             </div>
           </form>

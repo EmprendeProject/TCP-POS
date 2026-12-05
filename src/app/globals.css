@@ -7,27 +7,37 @@
 }
 
 :root {
-  --brand: #EA580C;
+  --brand: #E07A16;
   --brand-foreground: #FFFFFF;
-  --background: #FAFAFA;
-  --foreground: #09090B;
+  --brand-soft: #FBF1E6;
+  --brand-tint: #FDEBD6;
+  --brand-ink: #A85408;
+  --background: #FCF9F5;
+  --foreground: #1C1917;
   --card: #FFFFFF;
-  --card-foreground: #09090B;
-  --muted: #F4F4F5;
-  --muted-foreground: #71717A;
-  --border: #E4E4E7;
-  --ring: #EA580C;
+  --card-foreground: #1C1917;
+  --muted: #F6EFE7;
+  --muted-foreground: #78716C;
+  --border: #EFE5DA;
+  --ring: #E07A16;
+  --header-bg: #FAF3EB;
 }
 
 .dark {
-  --background: #09090B;
-  --foreground: #FAFAFA;
-  --card: #111114;
-  --card-foreground: #FAFAFA;
-  --muted: #18181B;
-  --muted-foreground: #A1A1AA;
-  --border: #27272A;
-  --ring: #EA580C;
+  --brand: #F08A24;
+  --brand-foreground: #FFFFFF;
+  --brand-soft: #261C14;
+  --brand-tint: #352315;
+  --brand-ink: #FDBA74;
+  --background: #12100E;
+  --foreground: #FAF7F2;
+  --card: #1B1815;
+  --card-foreground: #FAF7F2;
+  --muted: #25201B;
+  --muted-foreground: #A8A29E;
+  --border: #2E2823;
+  --ring: #F08A24;
+  --header-bg: #171411;
 }
 
 @layer base {
@@ -39,11 +49,26 @@
     color: var(--foreground);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Soft native shadows */
+.shadow-soft {
+  box-shadow: 0 2px 12px rgba(28, 25, 23, 0.04);
+}
+.shadow-float {
+  box-shadow: 0 10px 30px rgba(28, 25, 23, 0.1);
+}
+.dark .shadow-soft {
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.28);
+}
+.dark .shadow-float {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 /* Custom subtle scrollbars */
@@ -55,8 +80,15 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted-foreground) 28%, transparent);
+  background: color-mix(in srgb, var(--muted-foreground) 25%, transparent);
   border-radius: 9999px;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Thermal receipt print isolation (58mm / 80mm) */
