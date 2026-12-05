@@ -12,7 +12,7 @@ import {
   Printer,
   Ban,
   Plus,
-  ChefHat,
+  PackageCheck,
   ShoppingCart,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -182,8 +182,8 @@ export function OrdersView({
         <div className="flex items-center gap-2">
           <Button variant="soft" size="sm" asChild>
             <Link href="/kitchen">
-              <ChefHat className="h-4 w-4" />
-              Cocina KDS
+              <PackageCheck className="h-4 w-4" />
+              Despacho
             </Link>
           </Button>
           <Button size="sm" asChild>

@@ -3,9 +3,9 @@
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
-  ChefHat,
+  PackageCheck,
   Clock,
-  Flame,
+  Box,
   CheckCircle2,
   Truck,
   Radio,
@@ -49,14 +49,14 @@ const COLUMNS: {
     status: "received",
     title: "Recibido",
     nextStatus: "preparing",
-    nextLabel: "Iniciar preparación",
+    nextLabel: "Iniciar empaque",
     accent: "border-t-blue-500",
   },
   {
     status: "preparing",
-    title: "En preparación",
+    title: "Empacando / Preparando",
     nextStatus: "ready",
-    nextLabel: "Marcar listo",
+    nextLabel: "Listo para entrega",
     accent: "border-t-amber-500",
   },
   {
@@ -121,7 +121,7 @@ export function KdsView({
               setOrders((prev) =>
                 prev.some((o) => o.id === newOrder.id) ? prev : [newOrder, ...prev]
               );
-              toast.info(`Nuevo pedido en cocina: ${newOrder.order_number}`);
+              toast.info(`Nuevo pedido para despacho: ${newOrder.order_number}`);
             }
           } else if (payload.eventType === "UPDATE") {
             const updated = payload.new as KdsOrderRow;
@@ -177,11 +177,11 @@ export function KdsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <ChefHat className="h-6 w-6 text-[var(--brand)]" />
-            Cocina — KDS en Tiempo Real
+            <PackageCheck className="h-6 w-6 text-[var(--brand)]" />
+            Despacho y Entrega en Tiempo Real
           </h1>
           <p className="text-sm text-[var(--muted-foreground)]">
-            Cada venta del POS entra aquí al instante con observaciones, canal y cronómetro de preparación.
+            Cada venta del POS entra aquí al instante para empaque, retiro en tienda o envío por delivery.
           </p>
         </div>
 
@@ -199,7 +199,7 @@ export function KdsView({
             <div key={col.status} className="space-y-3">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-sm font-semibold flex items-center gap-2">
-                  {col.status === "preparing" && <Flame className="h-4 w-4 text-amber-500" />}
+                  {col.status === "preparing" && <Box className="h-4 w-4 text-amber-500" />}
                   {col.status === "ready" && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
                   {col.status === "on_the_way" && <Truck className="h-4 w-4 text-purple-500" />}
                   {col.title}

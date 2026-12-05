@@ -2,7 +2,7 @@ import {
   LayoutDashboard,
   ShoppingCart,
   ClipboardList,
-  ChefHat,
+  PackageCheck,
   Package,
   Boxes,
   BookOpen,
@@ -44,7 +44,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
       { label: "Inicio", href: "/", icon: LayoutDashboard },
       { label: "Punto de venta", href: "/pos", icon: ShoppingCart },
       { label: "Pedidos", href: "/orders", icon: ClipboardList },
-      { label: "Cocina", href: "/kitchen", icon: ChefHat },
+      { label: "Despacho", href: "/kitchen", icon: PackageCheck },
     ],
   },
   {
@@ -52,7 +52,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     items: [
       { label: "Productos y combos", href: "/products", icon: Package },
       { label: "Inventario", href: "/inventory", icon: Boxes },
-      { label: "Recetas y costos", href: "/recipes", icon: BookOpen },
+      { label: "Kits y costos", href: "/recipes", icon: BookOpen },
       { label: "Compras", href: "/purchases", icon: ShoppingBag },
       { label: "Proveedores", href: "/suppliers", icon: Truck },
     ],
@@ -71,7 +71,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     title: "NEGOCIO",
     items: [
       { label: "Clientes", href: "/customers", icon: Users },
-      { label: "Empleados", href: "/employees", icon: UserCog },
+      { label: "Trabajadores", href: "/employees", icon: UserCog },
       { label: "Sucursales", href: "/branches", icon: Building2 },
       { label: "Marketing", href: "/marketing", icon: Megaphone },
       { label: "Reportes", href: "/reports", icon: BarChart3 },

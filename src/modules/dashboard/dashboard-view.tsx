@@ -20,7 +20,7 @@ import {
   Receipt,
   Wallet,
   AlertTriangle,
-  ChefHat,
+  PackageCheck,
   Boxes,
   ArrowUpRight,
   Landmark,
@@ -158,9 +158,9 @@ export function DashboardView({ data }: { data: DashboardMetrics }) {
         >
           <span className="flex items-center gap-2.5 text-xs font-bold">
             <span className="h-8 w-8 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-              <ChefHat className="h-4 w-4" />
+              <PackageCheck className="h-4 w-4" />
             </span>
-            Cocina KDS
+            Despacho
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
         </Link>

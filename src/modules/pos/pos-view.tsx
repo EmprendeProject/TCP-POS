@@ -484,8 +484,8 @@ export function PosView({
 
       toast.success(
         mode === "completed"
-          ? `Venta ${sale.sale_number} cobrada y enviada a Cocina (${sale.order_number})`
-          : `Pedido pendiente ${sale.order_number} enviado a Cocina`
+          ? `Venta ${sale.sale_number} cobrada y enviada a Despacho (${sale.order_number})`
+          : `Pedido pendiente ${sale.order_number} enviado a Despacho`
       );
       router.refresh();
     });
@@ -699,7 +699,7 @@ export function PosView({
             <div className="relative">
               <Search className="h-4 w-4 text-[var(--muted-foreground)] absolute left-4 top-3.5" />
               <Input
-                placeholder="Buscar platos, combos o SKU..."
+                placeholder="Buscar productos, packs o SKU..."
                 className="pl-11 h-11 rounded-full bg-[var(--card)] shadow-soft"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -930,7 +930,7 @@ export function PosView({
           <DialogHeader>
             <DialogTitle>{customizingProduct?.name}</DialogTitle>
             <DialogDescription>
-              Personaliza adicionales y observaciones para cocina.
+              Agrega extras opcionales o detalle específico del artículo.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -967,9 +967,9 @@ export function PosView({
             )}
 
             <div className="space-y-1.5">
-              <Label>Observación para cocina</Label>
+              <Label>Detalle / observación del artículo</Label>
               <Input
-                placeholder="Ej. Sin cebolla, extra salsa de ajo..."
+                placeholder="Ej. Color, talla, envoltura de regalo..."
                 value={itemNotes}
                 onChange={(e) => setItemNotes(e.target.value)}
               />

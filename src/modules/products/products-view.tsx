@@ -121,8 +121,8 @@ export function ProductsView({
   const [salePriceUsd, setSalePriceUsd] = useState("2.00");
   const [manualCostUsd, setManualCostUsd] = useState("0");
   const [targetMarginPct, setTargetMarginPct] = useState("55");
-  const [hasRecipe, setHasRecipe] = useState(true);
-  const [trackInventory, setTrackInventory] = useState(false);
+  const [hasRecipe, setHasRecipe] = useState(false);
+  const [trackInventory, setTrackInventory] = useState(true);
   const [minStock, setMinStock] = useState("10");
   const [comboItems, setComboItems] = useState<ComboItemRow[]>([]);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
@@ -165,8 +165,8 @@ export function ProductsView({
     setSalePriceUsd(defaultType === "combo" ? "15.00" : "2.00");
     setManualCostUsd("0");
     setTargetMarginPct("55");
-    setHasRecipe(defaultType !== "combo");
-    setTrackInventory(false);
+    setHasRecipe(false);
+    setTrackInventory(defaultType !== "combo");
     setMinStock("10");
     setComboItems([]);
     setSelectedAddonIds([]);
@@ -691,7 +691,7 @@ export function ProductsView({
                         onChange={(e) => setTrackInventory(e.target.checked)}
                         className="h-4 w-4 accent-[var(--brand)]"
                       />
-                      Controlar stock como producto terminado (ej. bebidas en lata)
+                      Controlar stock directo por SKU (recomendado para productos retail)
                     </label>
                     {trackInventory && (
                       <div className="flex items-center gap-2">
