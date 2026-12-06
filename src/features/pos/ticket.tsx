@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ShoppingBag, Trash2 } from "lucide-react";
+import { ShoppingCart, Trash2 } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { formatUSD, formatVES } from "@/lib/format";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -32,9 +32,9 @@ export function TicketItems({
     return (
       <EmptyState
         compact
-        icon={<ShoppingBag />}
-        title="El ticket está vacío"
-        description="Toca un producto para agregarlo."
+        icon={<ShoppingCart />}
+        title="Tu carrito está vacío"
+        description="Toca un producto para agregarlo al carrito."
       />
     );
   }
@@ -83,9 +83,14 @@ export function TicketTotals({
   const inputId = useId();
   const [text, setText] = useState(discount > 0 ? discount.toFixed(2) : "");
 
-  // Si el ticket se vacía (descuento vuelve a 0) limpiamos el campo.
+  // Sincroniza el campo al limpiar el carrito o restaurarlo desde localStorage.
   useEffect(() => {
-    if (discount === 0) setText("");
+    setText((current) => {
+      if (discount === 0) return current.trim() === "" ? current : "";
+      const parsed = parseNumber(current);
+      if (Number.isFinite(parsed) && Math.abs(parsed - discount) < 0.005) return current;
+      return discount.toFixed(2);
+    });
   }, [discount]);
 
   return (
@@ -105,9 +110,14 @@ export function TicketTotals({
             value={text}
             disabled={totals.lines.length === 0}
             onChange={(e) => {
-              setText(e.target.value);
-              const v = parseNumber(e.target.value);
-              onDiscount(Number.isFinite(v) ? v : 0);
+              const next = e.target.value;
+              setText(next);
+              if (!next.trim()) {
+                onDiscount(0);
+                return;
+              }
+              const v = parseNumber(next);
+              if (Number.isFinite(v)) onDiscount(v);
             }}
           />
         </span>

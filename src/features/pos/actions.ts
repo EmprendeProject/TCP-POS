@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext } from "@/lib/context";
+import { startOfDay } from "@/lib/format";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const saleSchema = z.object({
@@ -68,4 +69,143 @@ export async function createSaleAction(input: SaleInput): Promise<SaleResult> {
   return {
     sale: { number: sale.sale_number, totalUsd: Number(sale.total_usd), totalVes: Number(sale.total_ves) },
   };
+}
+
+const historySchema = z.object({
+  range: z.enum(["today", "yesterday", "7d", "30d", "all"]).default("today"),
+  onlyMine: z.boolean().default(false),
+});
+
+export type SalesRange = z.infer<typeof historySchema>["range"];
+
+export type SaleHistoryItem = {
+  id: string;
+  name: string;
+  quantity: number;
+  unitPriceUsd: number;
+  lineTotalUsd: number;
+};
+
+export type SaleHistoryPayment = {
+  id: string;
+  methodId: string;
+  methodName: string;
+  currency: "USD" | "VES";
+  amountOriginal: number;
+  amountUsd: number;
+  reference: string | null;
+};
+
+export type SaleHistoryEntry = {
+  id: string;
+  number: string;
+  createdAt: string;
+  status: string;
+  subtotalUsd: number;
+  discountUsd: number;
+  totalUsd: number;
+  totalVes: number;
+  rateUsed: number;
+  isMine: boolean;
+  items: SaleHistoryItem[];
+  payments: SaleHistoryPayment[];
+};
+
+type SaleHistoryRow = {
+  id: string;
+  sale_number: string;
+  created_at: string;
+  status: string;
+  subtotal_usd: number;
+  discount_usd: number;
+  total_usd: number;
+  total_ves: number;
+  exchange_rate_used: number;
+  seller_user_id: string | null;
+  sale_items: Array<{
+    id: string;
+    product_name_snapshot: string;
+    quantity: number;
+    unit_price_usd: number;
+    line_total_usd: number;
+  }> | null;
+  payments: Array<{
+    id: string;
+    payment_method_id: string;
+    currency: "USD" | "VES";
+    amount_original: number;
+    amount_usd_equivalent: number;
+    reference_code: string | null;
+    payment_methods: { id: string; name: string } | null;
+  }> | null;
+};
+
+export async function getSalesHistoryAction(input?: {
+  range?: SalesRange;
+  onlyMine?: boolean;
+}): Promise<{ error?: string; sales?: SaleHistoryEntry[] }> {
+  const parsed = historySchema.safeParse(input ?? {});
+  if (!parsed.success) return { error: "Filtros de historial inválidos." };
+
+  const { range, onlyMine } = parsed.data;
+  const ctx = await getAppContext();
+  const supabase = await createServerSupabaseClient();
+
+  let query = supabase
+    .from("sales")
+    .select(
+      "id, sale_number, created_at, status, subtotal_usd, discount_usd, total_usd, total_ves, exchange_rate_used, seller_user_id, sale_items(id, product_name_snapshot, quantity, unit_price_usd, line_total_usd), payments(id, payment_method_id, currency, amount_original, amount_usd_equivalent, reference_code, payment_methods(id, name))"
+    )
+    .eq("business_id", ctx.businessId)
+    .eq("branch_id", ctx.branchId)
+    .order("created_at", { ascending: false })
+    .limit(120);
+
+  if (range === "today") {
+    query = query.gte("created_at", startOfDay(0).toISOString());
+  } else if (range === "yesterday") {
+    query = query.gte("created_at", startOfDay(1).toISOString()).lt("created_at", startOfDay(0).toISOString());
+  } else if (range === "7d") {
+    query = query.gte("created_at", startOfDay(6).toISOString());
+  } else if (range === "30d") {
+    query = query.gte("created_at", startOfDay(29).toISOString());
+  }
+
+  if (onlyMine) {
+    query = query.eq("seller_user_id", ctx.userId);
+  }
+
+  const { data, error } = await query;
+  if (error) return { error: error.message };
+
+  const sales: SaleHistoryEntry[] = ((data ?? []) as unknown as SaleHistoryRow[]).map((s) => ({
+    id: s.id,
+    number: s.sale_number,
+    createdAt: s.created_at,
+    status: s.status,
+    subtotalUsd: Number(s.subtotal_usd),
+    discountUsd: Number(s.discount_usd),
+    totalUsd: Number(s.total_usd),
+    totalVes: Number(s.total_ves),
+    rateUsed: Number(s.exchange_rate_used),
+    isMine: s.seller_user_id === ctx.userId,
+    items: (s.sale_items ?? []).map((item) => ({
+      id: item.id,
+      name: item.product_name_snapshot,
+      quantity: Number(item.quantity),
+      unitPriceUsd: Number(item.unit_price_usd),
+      lineTotalUsd: Number(item.line_total_usd),
+    })),
+    payments: (s.payments ?? []).map((pay) => ({
+      id: pay.id,
+      methodId: pay.payment_method_id,
+      methodName: pay.payment_methods?.name ?? "Otro",
+      currency: pay.currency,
+      amountOriginal: Number(pay.amount_original),
+      amountUsd: Number(pay.amount_usd_equivalent),
+      reference: pay.reference_code,
+    })),
+  }));
+
+  return { sales };
 }

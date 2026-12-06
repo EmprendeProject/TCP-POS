@@ -7,6 +7,7 @@ import { formatMoney, formatRate, formatUSD, formatVES, round2 } from "@/lib/for
 import { Button } from "@/components/ui/button";
 import { NumberField, TextField, parseNumber } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
+import { normalize } from "./cart";
 import type { PaymentMethod } from "./queries";
 import styles from "./pos.module.css";
 
@@ -19,6 +20,14 @@ const METHOD_ICONS: Record<string, LucideIcon> = {
   binance: Coins,
   transfer_ves: Landmark,
 };
+
+function findDefaultMethod(methods: PaymentMethod[]): PaymentMethod | null {
+  return (
+    methods.find((m) => m.code === "pos_card_ves") ??
+    methods.find((m) => normalize(m.name).includes("punto de venta")) ??
+    null
+  );
+}
 
 type PayLine = { key: number; methodId: string; amount: string; reference: string };
 
@@ -87,11 +96,29 @@ export function CheckoutSheet({
   const [lines, setLines] = useState<PayLine[]>([]);
   const nextKey = useRef(1);
   const focusKey = useRef<number | null>(null);
+  const autoDefaultKey = useRef<number | null>(null);
   const inputs = useRef(new Map<number, HTMLInputElement>());
   const methodById = useMemo(() => new Map(methods.map((m) => [m.id, m])), [methods]);
+  const openSeedRef = useRef({ methods, total, rate });
+  openSeedRef.current = { methods, total, rate };
 
   useEffect(() => {
-    if (open) setLines([]);
+    if (!open) {
+      autoDefaultKey.current = null;
+      return;
+    }
+    const seed = openSeedRef.current;
+    const defaultMethod = findDefaultMethod(seed.methods);
+    if (defaultMethod && seed.total > 0 && seed.rate > 0) {
+      const amount = round2(defaultMethod.currency === "USD" ? seed.total : seed.total * seed.rate);
+      const key = nextKey.current++;
+      autoDefaultKey.current = key;
+      focusKey.current = null;
+      setLines([{ key, methodId: defaultMethod.id, amount: amount.toFixed(2), reference: "" }]);
+    } else {
+      autoDefaultKey.current = null;
+      setLines([]);
+    }
   }, [open]);
 
   useEffect(() => {
@@ -112,21 +139,26 @@ export function CheckoutSheet({
       inputs.current.get(existing.key)?.focus();
       return;
     }
-    const due = result.remaining;
+    // Si Punto de Venta quedó preseleccionado sin tocar, elegir otro método lo reemplaza directo.
+    const replacingDefault =
+      autoDefaultKey.current !== null && lines.length === 1 && lines[0].key === autoDefaultKey.current;
+    autoDefaultKey.current = null;
+
+    const due = replacingDefault ? total : result.remaining;
     const amount = due > 0 ? round2(method.currency === "USD" ? due : due * rate) : 0;
     const key = nextKey.current++;
     focusKey.current = key;
-    setLines((current) => [
-      ...current,
-      { key, methodId: method.id, amount: amount > 0 ? amount.toFixed(2) : "", reference: "" },
-    ]);
+    const nextLine: PayLine = { key, methodId: method.id, amount: amount > 0 ? amount.toFixed(2) : "", reference: "" };
+    setLines((current) => (replacingDefault ? [nextLine] : [...current, nextLine]));
   }
 
   function updateLine(key: number, patch: Partial<PayLine>) {
+    autoDefaultKey.current = null;
     setLines((current) => current.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   }
 
   function removeLine(key: number) {
+    autoDefaultKey.current = null;
     setLines((current) => current.filter((l) => l.key !== key));
   }
 

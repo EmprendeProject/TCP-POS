@@ -1,0 +1,82 @@
+import { round2 } from "@/lib/format";
+
+const BCV_ENDPOINT = "https://ve.dolarapi.com/v1/dolares/oficial";
+const USDT_ENDPOINT = "https://criptoya.com/api/binancep2p/usdt/ves";
+const REQUEST_TIMEOUT_MS = 6000;
+
+export type LiveRateQuote = {
+  rate: number;
+  updatedAt: string | null;
+};
+
+export type LiveRates = {
+  bcv: LiveRateQuote | null;
+  usdt: LiveRateQuote | null;
+  gapPct: number | null;
+  fetchedAt: string;
+};
+
+function positiveNumber(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+async function fetchJson<T>(url: string): Promise<T | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Dólar BCV (oficial) desde DolarAPI (`promedio`). */
+export async function fetchTasaBCV(): Promise<LiveRateQuote | null> {
+  const data = await fetchJson<{ promedio?: unknown; fechaActualizacion?: unknown }>(BCV_ENDPOINT);
+  const rate = positiveNumber(data?.promedio);
+  if (rate === null) return null;
+  return {
+    rate: round2(rate),
+    updatedAt: typeof data?.fechaActualizacion === "string" ? data.fechaActualizacion : null,
+  };
+}
+
+/** USDT (Binance P2P a VES) desde CriptoYa: promedio entre `ask` y `bid`, o el que esté disponible. */
+export async function fetchTasaUSDT(): Promise<LiveRateQuote | null> {
+  const data = await fetchJson<{ ask?: unknown; bid?: unknown; time?: unknown }>(USDT_ENDPOINT);
+  const ask = positiveNumber(data?.ask);
+  const bid = positiveNumber(data?.bid);
+
+  let raw: number | null = null;
+  if (ask !== null && bid !== null) raw = (ask + bid) / 2;
+  else raw = ask ?? bid;
+
+  if (raw === null) return null;
+
+  const ts = positiveNumber(data?.time);
+  return {
+    rate: round2(raw),
+    updatedAt: ts !== null ? new Date(ts * 1000).toISOString() : null,
+  };
+}
+
+/** Consulta BCV y USDT en paralelo y calcula la brecha porcentual entre ambos. */
+export async function fetchLiveRates(): Promise<LiveRates> {
+  const [bcv, usdt] = await Promise.all([fetchTasaBCV(), fetchTasaUSDT()]);
+  const gapPct = bcv && usdt ? ((usdt.rate - bcv.rate) / bcv.rate) * 100 : null;
+  return {
+    bcv,
+    usdt,
+    gapPct,
+    fetchedAt: new Date().toISOString(),
+  };
+}

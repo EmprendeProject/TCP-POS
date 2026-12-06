@@ -2,7 +2,19 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
-import { Check, EllipsisVertical, Lock, Package, Plus, RefreshCw, Search, Trash2, Wallet } from "lucide-react";
+import {
+  Check,
+  EllipsisVertical,
+  History,
+  Lock,
+  Package,
+  Plus,
+  RefreshCw,
+  Search,
+  ShoppingCart,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 import { cx } from "@/lib/cx";
 import { formatMoney, formatQty, formatRate, formatUSD, formatVES, uuid } from "@/lib/format";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -18,6 +30,7 @@ import { createSaleAction } from "./actions";
 import { EMPTY_CART, cartReducer, computeTotals, normalize, type Cart } from "./cart";
 import { CheckoutSheet, type AppliedPayment, type Change } from "./checkout-sheet";
 import type { PosData } from "./queries";
+import { SalesHistorySheet } from "./sales-history-sheet";
 import { ChargeBar, TicketItems, TicketTotals } from "./ticket";
 import styles from "./pos.module.css";
 
@@ -44,6 +57,8 @@ export function PosView({
   const [category, setCategory] = useState("all");
   const [ticketOpen, setTicketOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [lastSale, setLastSale] = useState<Success | null>(null);
@@ -166,6 +181,7 @@ export function PosView({
       }
       setCheckoutOpen(false);
       dispatch({ type: "clear" });
+      setHistoryVersion((v) => v + 1);
       setLastSale({ ...res.sale, change });
       setSuccessOpen(true);
     });
@@ -194,9 +210,19 @@ export function PosView({
         <PageHeader
           title="Vender"
           right={
-            <IconButton label="Opciones" onClick={() => setOptionsOpen(true)}>
-              <EllipsisVertical />
-            </IconButton>
+            <div className={styles.headerTools}>
+              <IconButton label="Historial de ventas" onClick={() => setHistoryOpen(true)}>
+                <History />
+              </IconButton>
+              <IconButton label="Opciones" onClick={() => setOptionsOpen(true)}>
+                <EllipsisVertical />
+              </IconButton>
+            </div>
+          }
+          actions={
+            <Button variant="outline" icon={<History />} onClick={() => setHistoryOpen(true)}>
+              Historial
+            </Button>
           }
         />
 
@@ -207,7 +233,7 @@ export function PosView({
             </span>
             <div className={styles.bannerText}>
               <p className={styles.bannerTitle}>La caja está cerrada</p>
-              <p className={styles.bannerSub}>Puedes armar el ticket, pero necesitas abrir la caja para cobrar.</p>
+              <p className={styles.bannerSub}>Puedes armar el carrito, pero necesitas abrir la caja para cobrar.</p>
             </div>
             <ButtonLink href="/caja" size="sm">
               Abrir caja
@@ -250,9 +276,9 @@ export function PosView({
                 <button
                   key={p.id}
                   type="button"
-                  className={cx(styles.product, out && styles.productOut)}
+                  className={cx(styles.product, out && styles.productOut, qty > 0 && styles.productInCart)}
                   onClick={() => add(p.id)}
-                  aria-label={`Agregar ${p.name}`}
+                  aria-label={`Agregar ${p.name} al carrito`}
                 >
                   <ProductThumb name={p.name} imageUrl={p.imageUrl} className={styles.productThumb} />
                   <span className={styles.productName}>{p.name}</span>
@@ -276,11 +302,12 @@ export function PosView({
         )}
       </section>
 
-      {/* Ticket lateral (tablet horizontal / escritorio) */}
-      <aside className={styles.panel} aria-label="Ticket">
+      {/* Carrito lateral (tablet horizontal / escritorio) */}
+      <aside className={styles.panel} aria-label="Carrito">
         <div className={styles.panelHead}>
           <span className={styles.ticketPill}>
-            Ticket <span>{formatQty(totals.itemCount)}</span>
+            <ShoppingCart aria-hidden />
+            Carrito <span>{formatQty(totals.itemCount)}</span>
           </span>
           {hasItems && <span className={cx(styles.panelVes, "num")}>{formatVES(totals.totalVes)}</span>}
         </div>
@@ -309,8 +336,17 @@ export function PosView({
       <ChargeBar
         className={styles.fixedBar}
         secondary={
-          <button type="button" className={cx(styles.barBtn, styles.barLight)} onClick={() => setTicketOpen(true)}>
-            Ticket <span className={styles.barCount}>{formatQty(totals.itemCount)}</span>
+          <button
+            type="button"
+            className={cx(styles.barBtn, styles.barLight)}
+            onClick={() => setTicketOpen(true)}
+            aria-label={`Abrir carrito (${formatQty(totals.itemCount)} productos)`}
+          >
+            <ShoppingCart className={styles.barIcon} aria-hidden />
+            <span>Carrito</span>
+            <span key={totals.itemCount} className={cx(styles.barCount, hasItems && styles.barCountBump)}>
+              {formatQty(totals.itemCount)}
+            </span>
           </button>
         }
         primary={chargeButton}
@@ -322,7 +358,8 @@ export function PosView({
         tone="gray"
         headerStart={
           <span className={styles.ticketPill}>
-            Ticket <span>{formatQty(totals.itemCount)}</span>
+            <ShoppingCart aria-hidden />
+            Carrito <span>{formatQty(totals.itemCount)}</span>
           </span>
         }
         footer={
@@ -403,6 +440,22 @@ export function PosView({
             className={styles.option}
             onClick={() => {
               setOptionsOpen(false);
+              setHistoryOpen(true);
+            }}
+          >
+            <span className={styles.optionIcon}>
+              <History />
+            </span>
+            <span className={styles.optionText}>
+              Historial de ventas
+              <small>Ver y filtrar ventas registradas</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className={styles.option}
+            onClick={() => {
+              setOptionsOpen(false);
               openRate();
             }}
           >
@@ -433,12 +486,19 @@ export function PosView({
               <Trash2 />
             </span>
             <span className={styles.optionText}>
-              Vaciar ticket
-              <small>{hasItems ? `${formatQty(totals.itemCount)} productos` : "El ticket está vacío"}</small>
+              Vaciar carrito
+              <small>{hasItems ? `${formatQty(totals.itemCount)} productos` : "El carrito está vacío"}</small>
             </span>
           </button>
         </div>
       </Sheet>
+
+      <SalesHistorySheet
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        methods={data.methods}
+        version={historyVersion}
+      />
     </div>
   );
 }
