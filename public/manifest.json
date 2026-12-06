@@ -1,11 +1,11 @@
 {
-  "name": "TCP POS — Gestión Empresarial",
+  "name": "TCP POS",
   "short_name": "TCP POS",
-  "description": "Sistema integral POS y ERP multi-moneda para gastronomía y comercios modernos.",
+  "description": "Punto de venta: caja, ventas e inventario.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FCF9F5",
-  "theme_color": "#E07A16",
+  "background_color": "#eef0f3",
+  "theme_color": "#eef0f3",
   "orientation": "any",
   "icons": [
     {

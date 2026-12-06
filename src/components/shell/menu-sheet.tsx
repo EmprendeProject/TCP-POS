@@ -1,0 +1,86 @@
+"use client";
+
+import Link from "next/link";
+import { useTransition } from "react";
+import { LogOut, RefreshCw } from "lucide-react";
+import { signOutAction } from "@/features/auth/actions";
+import { cx } from "@/lib/cx";
+import { formatRate } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
+import { Sheet } from "@/components/ui/sheet";
+import { NAV_ITEMS, isActivePath, type ShellInfo } from "./shell-context";
+import styles from "./menu-sheet.module.css";
+
+export function MenuSheet({
+  open,
+  onClose,
+  onOpenRate,
+  pathname,
+  info,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onOpenRate: () => void;
+  pathname: string;
+  info: ShellInfo;
+}) {
+  const [leaving, startLeaving] = useTransition();
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      headerStart={<span className={styles.avatar}>{info.businessName.charAt(0).toUpperCase()}</span>}
+      title={info.businessName}
+      description={info.userName}
+    >
+      <nav className={styles.tiles} aria-label="Ir a">
+        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          const active = isActivePath(pathname, href);
+          return (
+            <Link key={href} href={href} className={cx(styles.tile, active && styles.tileActive)} onClick={onClose}>
+              <span className={styles.tileIcon}>
+                <Icon aria-hidden />
+              </span>
+              <span className={styles.tileLabel}>{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className={styles.row}>
+        <div>
+          <p className={styles.rowLabel}>Tasa del día</p>
+          <p className={cx(styles.rowValue, "num")}>Bs {formatRate(info.rate)}</p>
+        </div>
+        <Button variant="soft" size="sm" icon={<RefreshCw />} onClick={onOpenRate}>
+          Actualizar
+        </Button>
+      </div>
+
+      <div className={styles.row}>
+        <div>
+          <p className={styles.rowLabel}>Caja</p>
+          <p className={styles.rowValue}>{info.cashOpen ? "Abierta" : "Cerrada"}</p>
+        </div>
+        <Pill tone={info.cashOpen ? "lime" : "neutral"} dot>
+          {info.cashOpen ? "En turno" : "Sin turno"}
+        </Pill>
+      </div>
+
+      <div className={styles.account}>
+        <p className={styles.email}>{info.email}</p>
+        <Button
+          variant="danger"
+          block
+          icon={<LogOut />}
+          loading={leaving}
+          onClick={() => startLeaving(() => signOutAction())}
+        >
+          Cerrar sesión
+        </Button>
+      </div>
+    </Sheet>
+  );
+}

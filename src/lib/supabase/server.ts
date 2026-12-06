@@ -8,7 +8,7 @@ export async function createServerSupabaseClient() {
   const { url, publishableKey, isConfigured } = getSupabaseConfig();
   if (!isConfigured) {
     throw new Error(
-      "Supabase no está configurado. Define NEXT_PUBLIC_SUPABASE_URL en .env.local."
+      "Supabase no está configurado. Define NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en .env.local."
     );
   }
 
@@ -21,11 +21,9 @@ export async function createServerSupabaseClient() {
       },
       setAll(cookiesToSet: CookieToSet[]) {
         try {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
+          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
         } catch {
-          // Ignored when called from a Server Component where cookies are read-only
+          // Server Components no pueden escribir cookies; el middleware refresca la sesión.
         }
       },
     },

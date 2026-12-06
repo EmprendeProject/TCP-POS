@@ -4,24 +4,19 @@ import { getSupabaseConfig } from "./config";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
-const PUBLIC_PATHS = ["/login", "/register", "/api/exchange-rate"];
+const PUBLIC_PATHS = ["/login", "/registro"];
 
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
   const { url, publishableKey, isConfigured } = getSupabaseConfig();
 
-  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
-
   if (!isConfigured) {
-    if (!isPublic && pathname !== "/login") {
-      const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/login";
-      return NextResponse.redirect(loginUrl);
-    }
-    return NextResponse.next({ request });
+    if (isPublic) return NextResponse.next({ request });
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  let supabaseResponse = NextResponse.next({ request });
+  let response = NextResponse.next({ request });
 
   const supabase = createServerClient(url, publishableKey, {
     cookies: {
@@ -30,10 +25,8 @@ export async function updateSession(request: NextRequest) {
       },
       setAll(cookiesToSet: CookieToSet[]) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        supabaseResponse = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options)
-        );
+        response = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
       },
     },
   });
@@ -43,16 +36,11 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user && !isPublic) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/login";
-    return NextResponse.redirect(redirectUrl);
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+  if (user && isPublic) {
+    return NextResponse.redirect(new URL("/", request.url));
   }
 
-  if (user && (pathname === "/login" || pathname === "/register")) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/";
-    return NextResponse.redirect(redirectUrl);
-  }
-
-  return supabaseResponse;
+  return response;
 }

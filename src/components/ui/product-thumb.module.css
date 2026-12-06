@@ -1,0 +1,16 @@
+.thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  user-select: none;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

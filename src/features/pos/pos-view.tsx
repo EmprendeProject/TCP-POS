@@ -1,0 +1,444 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
+import { Check, EllipsisVertical, Lock, Package, Plus, RefreshCw, Search, Trash2, Wallet } from "lucide-react";
+import { cx } from "@/lib/cx";
+import { formatMoney, formatQty, formatRate, formatUSD, formatVES, uuid } from "@/lib/format";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Chips, SearchField } from "@/components/ui/chips";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
+import { ProductThumb } from "@/components/ui/product-thumb";
+import { Sheet } from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
+import { PageHeader } from "@/components/shell/page-header";
+import { useShell } from "@/components/shell/shell-context";
+import { createSaleAction } from "./actions";
+import { EMPTY_CART, cartReducer, computeTotals, normalize, type Cart } from "./cart";
+import { CheckoutSheet, type AppliedPayment, type Change } from "./checkout-sheet";
+import type { PosData } from "./queries";
+import { ChargeBar, TicketItems, TicketTotals } from "./ticket";
+import styles from "./pos.module.css";
+
+type Success = { number: string; totalUsd: number; totalVes: number; change: Change };
+
+export function PosView({
+  data,
+  rate,
+  cashOpen,
+  businessId,
+}: {
+  data: PosData;
+  rate: number;
+  cashOpen: boolean;
+  businessId: string;
+}) {
+  const toast = useToast();
+  const { openRate } = useShell();
+  const productMap = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
+
+  const [cart, dispatch] = useReducer(cartReducer, EMPTY_CART);
+  const [loaded, setLoaded] = useState(false);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
+  const [ticketOpen, setTicketOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [successOpen, setSuccessOpen] = useState(false);
+  const [lastSale, setLastSale] = useState<Success | null>(null);
+  const [submitting, startSubmit] = useTransition();
+  const idempotencyKey = useRef<string | null>(null);
+
+  // El ticket en curso sobrevive a recargas de la página.
+  const storageKey = `tcp.ticket.${businessId}`;
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<Cart>;
+        const lines = (saved.lines ?? []).filter((l) => productMap.has(l.productId) && l.qty > 0);
+        dispatch({ type: "load", cart: { lines, discount: lines.length ? Number(saved.discount) || 0 : 0 } });
+      }
+    } catch {
+      // almacenamiento no disponible: seguimos sin persistir
+    }
+    setLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      if (cart.lines.length) window.localStorage.setItem(storageKey, JSON.stringify(cart));
+      else window.localStorage.removeItem(storageKey);
+    } catch {
+      // ignorar
+    }
+    // Un ticket distinto es una venta distinta.
+    idempotencyKey.current = null;
+  }, [cart, loaded, storageKey]);
+
+  const totals = useMemo(() => computeTotals(cart, productMap, rate), [cart, productMap, rate]);
+  const qtyById = useMemo(() => new Map(cart.lines.map((l) => [l.productId, l.qty])), [cart.lines]);
+
+  const canAdd = useCallback(
+    (id: string) => {
+      const p = productMap.get(id);
+      if (!p) return false;
+      return p.stock === null || (qtyById.get(id) ?? 0) < p.stock;
+    },
+    [productMap, qtyById]
+  );
+
+  const add = useCallback(
+    (id: string) => {
+      const p = productMap.get(id);
+      if (!p) return;
+      if (!canAdd(id)) {
+        toast.error(p.stock !== null && p.stock <= 0 ? `${p.name} está agotado` : `No hay más stock de ${p.name}`);
+        return;
+      }
+      dispatch({ type: "add", id });
+    },
+    [productMap, canAdd, toast]
+  );
+
+  const filtered = useMemo(() => {
+    const q = normalize(query.trim());
+    return data.products.filter(
+      (p) =>
+        (category === "all" || p.categoryId === category) &&
+        (!q || normalize(p.name).includes(q) || normalize(p.sku ?? "").includes(q) || (p.barcode ?? "") === query.trim())
+    );
+  }, [data.products, category, query]);
+
+  // Lector de código de barras / Enter en el buscador: agrega directo si hay una coincidencia clara.
+  function onSearchEnter() {
+    const code = query.trim();
+    if (!code) return;
+    const exact = data.products.find((p) => p.barcode === code || (p.sku ?? "").toLowerCase() === code.toLowerCase());
+    const target = exact ?? (filtered.length === 1 ? filtered[0] : null);
+    if (target) {
+      add(target.id);
+      setQuery("");
+    }
+  }
+
+  function clearTicket() {
+    dispatch({ type: "clear" });
+    setOptionsOpen(false);
+    setTicketOpen(false);
+  }
+
+  function startCheckout() {
+    if (!cashOpen) {
+      toast.error("Abre la caja para poder cobrar.");
+      return;
+    }
+    if (rate <= 0) {
+      toast.error("Configura la tasa del día antes de cobrar.");
+      openRate();
+      return;
+    }
+    if (totals.total <= 0) {
+      toast.error("El total debe ser mayor a cero.");
+      return;
+    }
+    idempotencyKey.current ??= uuid();
+    setTicketOpen(false);
+    setCheckoutOpen(true);
+  }
+
+  function confirmSale(payments: AppliedPayment[], change: Change) {
+    const key = (idempotencyKey.current ??= uuid());
+    startSubmit(async () => {
+      const res = await createSaleAction({
+        idempotencyKey: key,
+        channelId: data.channelId,
+        discountUsd: totals.discount,
+        items: totals.lines.map((l) => ({ productId: l.product.id, quantity: l.qty })),
+        payments,
+      });
+      if (res.error || !res.sale) {
+        toast.error(res.error ?? "No se pudo registrar la venta.");
+        return;
+      }
+      setCheckoutOpen(false);
+      dispatch({ type: "clear" });
+      setLastSale({ ...res.sale, change });
+      setSuccessOpen(true);
+    });
+  }
+
+  const hasItems = totals.lines.length > 0;
+
+  const chargeButton = cashOpen ? (
+    <button
+      type="button"
+      className={cx(styles.barBtn, styles.barLime)}
+      onClick={startCheckout}
+      disabled={!hasItems}
+    >
+      Cobrar <span className="num">{formatUSD(totals.total)}</span>
+    </button>
+  ) : (
+    <Link href="/caja" className={cx(styles.barBtn, styles.barLime)}>
+      Abrir caja
+    </Link>
+  );
+
+  return (
+    <div className={styles.pos}>
+      <section className={styles.catalog}>
+        <PageHeader
+          title="Vender"
+          right={
+            <IconButton label="Opciones" onClick={() => setOptionsOpen(true)}>
+              <EllipsisVertical />
+            </IconButton>
+          }
+        />
+
+        {!cashOpen && (
+          <div className={styles.banner}>
+            <span className={styles.bannerIcon}>
+              <Lock />
+            </span>
+            <div className={styles.bannerText}>
+              <p className={styles.bannerTitle}>La caja está cerrada</p>
+              <p className={styles.bannerSub}>Puedes armar el ticket, pero necesitas abrir la caja para cobrar.</p>
+            </div>
+            <ButtonLink href="/caja" size="sm">
+              Abrir caja
+            </ButtonLink>
+          </div>
+        )}
+
+        <div className={styles.toolbar}>
+          <SearchField value={query} onChange={setQuery} onEnter={onSearchEnter} placeholder="Buscar producto o código" />
+          {data.categories.length > 0 && (
+            <Chips
+              label="Categorías"
+              value={category}
+              onChange={setCategory}
+              options={[{ value: "all", label: "Todos" }, ...data.categories.map((c) => ({ value: c.id, label: c.name }))]}
+            />
+          )}
+        </div>
+
+        {data.products.length === 0 ? (
+          <EmptyState
+            icon={<Package />}
+            title="Aún no tienes productos"
+            description="Agrégalos desde Inventario para empezar a vender."
+            action={
+              <ButtonLink href="/inventario" icon={<Plus />}>
+                Agregar productos
+              </ButtonLink>
+            }
+          />
+        ) : filtered.length === 0 ? (
+          <EmptyState icon={<Search />} title="Sin resultados" description={`No encontramos “${query}”.`} />
+        ) : (
+          <div className={styles.grid}>
+            {filtered.map((p) => {
+              const qty = qtyById.get(p.id) ?? 0;
+              const out = p.stock !== null && p.stock <= 0;
+              const left = p.stock === null ? null : p.stock - qty;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={cx(styles.product, out && styles.productOut)}
+                  onClick={() => add(p.id)}
+                  aria-label={`Agregar ${p.name}`}
+                >
+                  <ProductThumb name={p.name} imageUrl={p.imageUrl} className={styles.productThumb} />
+                  <span className={styles.productName}>{p.name}</span>
+                  <span className={styles.productMeta}>
+                    <span className={cx(styles.productPrice, "num")}>{formatUSD(p.price)}</span>
+                    {left !== null && (
+                      <span className={cx(styles.productStock, out ? styles.stockOut : left <= 3 && styles.stockLow)}>
+                        {out ? "Agotado" : `${formatQty(left)} disp.`}
+                      </span>
+                    )}
+                  </span>
+                  {qty > 0 && (
+                    <span key={qty} className={styles.qtyBadge}>
+                      {formatQty(qty)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Ticket lateral (tablet horizontal / escritorio) */}
+      <aside className={styles.panel} aria-label="Ticket">
+        <div className={styles.panelHead}>
+          <span className={styles.ticketPill}>
+            Ticket <span>{formatQty(totals.itemCount)}</span>
+          </span>
+          {hasItems && <span className={cx(styles.panelVes, "num")}>{formatVES(totals.totalVes)}</span>}
+        </div>
+        <div className={styles.panelScroll}>
+          <TicketItems
+            totals={totals}
+            surface="white"
+            onAdd={add}
+            onDec={(id) => dispatch({ type: "dec", id })}
+            onRemove={(id) => dispatch({ type: "remove", id })}
+            canAdd={canAdd}
+          />
+        </div>
+        <TicketTotals totals={totals} discount={cart.discount} onDiscount={(value) => dispatch({ type: "discount", value })} />
+        <ChargeBar
+          secondary={
+            <button type="button" className={cx(styles.barBtn, styles.barLight)} onClick={clearTicket} disabled={!hasItems}>
+              Vaciar
+            </button>
+          }
+          primary={chargeButton}
+        />
+      </aside>
+
+      {/* Barra inferior (móvil / tablet vertical) */}
+      <ChargeBar
+        className={styles.fixedBar}
+        secondary={
+          <button type="button" className={cx(styles.barBtn, styles.barLight)} onClick={() => setTicketOpen(true)}>
+            Ticket <span className={styles.barCount}>{formatQty(totals.itemCount)}</span>
+          </button>
+        }
+        primary={chargeButton}
+      />
+
+      <Sheet
+        open={ticketOpen}
+        onClose={() => setTicketOpen(false)}
+        tone="gray"
+        headerStart={
+          <span className={styles.ticketPill}>
+            Ticket <span>{formatQty(totals.itemCount)}</span>
+          </span>
+        }
+        footer={
+          <ChargeBar
+            secondary={
+              <button type="button" className={cx(styles.barBtn, styles.barLight)} onClick={() => setTicketOpen(false)}>
+                Seguir
+              </button>
+            }
+            primary={chargeButton}
+          />
+        }
+      >
+        <TicketItems
+          totals={totals}
+          surface="gray"
+          onAdd={add}
+          onDec={(id) => dispatch({ type: "dec", id })}
+          onRemove={(id) => dispatch({ type: "remove", id })}
+          canAdd={canAdd}
+        />
+        {hasItems && (
+          <TicketTotals totals={totals} discount={cart.discount} onDiscount={(value) => dispatch({ type: "discount", value })} />
+        )}
+      </Sheet>
+
+      <CheckoutSheet
+        open={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        total={totals.total}
+        totalVes={totals.totalVes}
+        rate={rate}
+        itemCount={totals.itemCount}
+        methods={data.methods}
+        submitting={submitting}
+        onConfirm={confirmSale}
+      />
+
+      <Sheet
+        open={successOpen}
+        onClose={() => setSuccessOpen(false)}
+        footer={
+          <Button block size="lg" onClick={() => setSuccessOpen(false)} autoFocus>
+            Nueva venta
+          </Button>
+        }
+      >
+        {lastSale && (
+          <div className={styles.success}>
+            <span className={styles.successIcon}>
+              <Check />
+            </span>
+            <p className={styles.successTitle}>¡Venta registrada!</p>
+            <p className={styles.successMeta}>{lastSale.number}</p>
+            <p className={cx(styles.successAmount, "num")}>{formatUSD(lastSale.totalUsd)}</p>
+            <p className={cx(styles.successVes, "num")}>{formatVES(lastSale.totalVes)}</p>
+            {(lastSale.change.usd > 0 || lastSale.change.ves > 0) && (
+              <div className={styles.changeBox}>
+                <span>Entrega de vuelto</span>
+                <strong className="num">
+                  {[
+                    lastSale.change.usd > 0 && formatMoney(lastSale.change.usd, "USD"),
+                    lastSale.change.ves > 0 && formatMoney(lastSale.change.ves, "VES"),
+                  ]
+                    .filter(Boolean)
+                    .join(" + ")}
+                </strong>
+              </div>
+            )}
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Opciones">
+        <div className={styles.options}>
+          <button
+            type="button"
+            className={styles.option}
+            onClick={() => {
+              setOptionsOpen(false);
+              openRate();
+            }}
+          >
+            <span className={styles.optionIcon}>
+              <RefreshCw />
+            </span>
+            <span className={styles.optionText}>
+              Tasa del día
+              <small>Bs {formatRate(rate)} por dólar</small>
+            </span>
+          </button>
+          <Link href="/caja" className={styles.option} onClick={() => setOptionsOpen(false)}>
+            <span className={styles.optionIcon}>
+              <Wallet />
+            </span>
+            <span className={styles.optionText}>
+              Ir a caja
+              <small>{cashOpen ? "Caja abierta" : "Caja cerrada"}</small>
+            </span>
+          </Link>
+          <button
+            type="button"
+            className={cx(styles.option, styles.optionDanger)}
+            onClick={clearTicket}
+            disabled={!hasItems}
+          >
+            <span className={styles.optionIcon}>
+              <Trash2 />
+            </span>
+            <span className={styles.optionText}>
+              Vaciar ticket
+              <small>{hasItems ? `${formatQty(totals.itemCount)} productos` : "El ticket está vacío"}</small>
+            </span>
+          </button>
+        </div>
+      </Sheet>
+    </div>
+  );
+}

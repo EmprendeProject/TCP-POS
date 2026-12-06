@@ -1,0 +1,133 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--r-pill);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    transform 0.16s var(--ease-out),
+    background-color 0.16s ease,
+    box-shadow 0.16s ease,
+    opacity 0.16s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* Tamaños */
+.sm {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.md {
+  height: 50px;
+  padding: 0 22px;
+  font-size: 15px;
+}
+
+.lg {
+  height: 60px;
+  padding: 0 28px;
+  font-size: 17px;
+}
+
+.lg svg {
+  width: 20px;
+  height: 20px;
+}
+
+.block {
+  width: 100%;
+}
+
+/* Variantes */
+.lime {
+  background: var(--lime);
+  color: var(--ink);
+}
+.lime:hover:not(:disabled) {
+  background: var(--lime-strong);
+}
+
+.dark {
+  background: var(--ink);
+  color: #fff;
+}
+.dark:hover:not(:disabled) {
+  background: #262633;
+}
+
+.light {
+  background: var(--surface);
+  color: var(--ink);
+}
+.light:hover:not(:disabled) {
+  background: #f9f9fa;
+}
+
+.soft {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.soft:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.outline {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.outline:hover:not(:disabled) {
+  background: rgba(15, 15, 23, 0.04);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--ink-2);
+}
+.ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.danger {
+  background: var(--coral-soft);
+  color: var(--coral);
+}
+.danger:hover:not(:disabled) {
+  background: #fbdccf;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

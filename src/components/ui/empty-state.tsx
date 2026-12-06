@@ -1,35 +1,26 @@
-import * as React from "react";
-import type { LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
+import { cx } from "@/lib/cx";
+import styles from "./empty-state.module.css";
 
 export function EmptyState({
-  icon: Icon,
+  icon,
   title,
   description,
   action,
-  className,
+  compact,
 }: {
-  icon: LucideIcon;
-  title: string;
-  description: string;
-  action?: React.ReactNode;
-  className?: string;
+  icon: ReactNode;
+  title: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center rounded-3xl border border-dashed border-[var(--border)] bg-[var(--card)] px-6 py-12 text-center shadow-soft",
-        className
-      )}
-    >
-      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]">
-        <Icon className="h-6 w-6" />
-      </div>
-      <h4 className="text-sm font-bold">{title}</h4>
-      <p className="mt-1 max-w-sm text-xs text-[var(--muted-foreground)] leading-relaxed">
-        {description}
-      </p>
-      {action ? <div className="mt-5">{action}</div> : null}
+    <div className={cx(styles.empty, compact && styles.compact)}>
+      <span className={styles.icon}>{icon}</span>
+      <p className={styles.title}>{title}</p>
+      {description && <p className={styles.description}>{description}</p>}
+      {action && <div className={styles.action}>{action}</div>}
     </div>
   );
 }

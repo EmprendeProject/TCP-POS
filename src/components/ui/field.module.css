@@ -1,0 +1,94 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border-radius: var(--r-md);
+  border: 1.5px solid transparent;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.soft {
+  background: var(--surface-2);
+}
+
+.white {
+  background: var(--surface);
+}
+
+.wrap:focus-within {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.invalid {
+  border-color: var(--coral);
+}
+
+.md {
+  height: 54px;
+}
+
+.lg {
+  height: 70px;
+  border-radius: var(--r-lg);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 16px; /* evita el zoom automático en iOS */
+}
+
+.input::placeholder {
+  color: var(--ink-3);
+}
+
+.lg .input {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.affix {
+  flex: none;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.lg .affix {
+  font-size: 22px;
+}
+
+.hint,
+.error {
+  font-size: 13px;
+}
+
+.hint {
+  color: var(--ink-3);
+}
+
+.error {
+  color: var(--coral);
+}

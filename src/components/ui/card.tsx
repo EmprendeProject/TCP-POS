@@ -1,66 +1,55 @@
-import * as React from "react";
-import { cn } from "@/lib/utils";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
+import { cx } from "@/lib/cx";
+import styles from "./card.module.css";
+
+type Tone = "white" | "soft" | "dark";
 
 export function Card({
+  tone = "white",
+  pad = "md",
+  as: Tag = "section",
   className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        "rounded-2xl border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] shadow-soft",
-        className
-      )}
-      {...props}
-    />
-  );
+  children,
+}: {
+  tone?: Tone;
+  pad?: "none" | "sm" | "md" | "lg";
+  as?: "section" | "div" | "article" | "aside";
+  className?: string;
+  children: ReactNode;
+}) {
+  return <Tag className={cx(styles.card, styles[tone], styles[`pad-${pad}`], className)}>{children}</Tag>;
 }
 
 export function CardHeader({
+  title,
+  description,
+  action,
   className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className={cn("flex flex-col space-y-1 p-5", className)} {...props} />
+    <div className={cx(styles.header, className)}>
+      <div className={styles.titles}>
+        <h2 className={styles.title}>{title}</h2>
+        {description && <p className={styles.description}>{description}</p>}
+      </div>
+      {action}
+    </div>
   );
 }
 
-export function CardTitle({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
+/** Enlace subrayado con flecha: "Ver detalle →" */
+export function CardLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <h3
-      className={cn("text-base font-semibold tracking-tight leading-none", className)}
-      {...props}
-    />
-  );
-}
-
-export function CardDescription({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLParagraphElement>) {
-  return (
-    <p
-      className={cn("text-xs sm:text-sm text-[var(--muted-foreground)]", className)}
-      {...props}
-    />
-  );
-}
-
-export function CardContent({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-5 pt-0", className)} {...props} />;
-}
-
-export function CardFooter({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={cn("flex items-center p-5 pt-0", className)} {...props} />
+    <Link href={href} className={styles.link}>
+      <span>{children}</span>
+      <ArrowRight aria-hidden />
+    </Link>
   );
 }

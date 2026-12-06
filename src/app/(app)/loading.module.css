@@ -1,0 +1,56 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bar,
+.block,
+.wide {
+  border-radius: var(--r-xl);
+  background: linear-gradient(90deg, #e6e8ec 0%, #f1f2f5 50%, #e6e8ec 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s ease-in-out infinite;
+}
+
+.bar {
+  height: 48px;
+  border-radius: var(--r-pill);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.block {
+  height: 180px;
+}
+
+.wide {
+  height: 260px;
+}
+
+@media (min-width: 1024px) {
+  .bar {
+    width: 320px;
+    height: 44px;
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .block {
+    height: 300px;
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}

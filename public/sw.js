@@ -1,27 +1,15 @@
-// TCP POS Service Worker (PWA Shell + Future Offline Queue Foundation)
-const CACHE_NAME = "tcp-pos-shell-v1";
-const SHELL_ASSETS = ["/manifest.json", "/icons/icon.svg"];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
-  );
-});
+// La versión anterior registraba un service worker. Este lo desinstala y limpia
+// sus cachés para que los navegadores que ya lo tenían carguen la app nueva.
+self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  const url = new URL(event.request.url);
-  if (url.pathname.startsWith("/api/") || url.hostname.includes("supabase")) return;
-
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+      await self.registration.unregister();
+      const clients = await self.clients.matchAll({ type: "window" });
+      clients.forEach((client) => client.navigate(client.url));
+    })()
   );
 });

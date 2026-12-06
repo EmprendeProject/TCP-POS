@@ -4,27 +4,19 @@ function cleanEnv(val?: string): string {
 }
 
 export function getSupabaseConfig() {
-  const rawUrl =
-    cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_URL) ||
-    cleanEnv(process.env.SUPABASE_URL);
-  const url = rawUrl
+  const url = (
+    cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_URL) || cleanEnv(process.env.SUPABASE_URL)
+  )
     .replace(/\/rest\/v1\/?.*$/i, "")
     .replace(/\/+$/, "");
 
   const publishableKey =
     cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) ||
-    cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) ||
-    cleanEnv(process.env.SUPABASE_PUBLISHABLE_KEY) ||
-    cleanEnv(process.env.SUPABASE_ANON_KEY);
-
-  const hasValidUrl = url.startsWith("https://") && url.length > 12;
-  const hasValidKey = publishableKey.length > 10;
+    cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
   return {
     url,
     publishableKey,
-    hasValidUrl,
-    hasValidKey,
-    isConfigured: hasValidUrl && hasValidKey,
+    isConfigured: url.startsWith("https://") && publishableKey.length > 10,
   };
 }

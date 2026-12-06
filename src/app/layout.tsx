@@ -1,39 +1,34 @@
 import type { Metadata, Viewport } from "next";
+import { Outfit } from "next/font/google";
+import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
-import { Providers } from "@/components/providers";
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-outfit",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "TCP POS — Sistema Integral de Gestión Empresarial",
-  description:
-    "Plataforma moderna de Punto de Venta, Inventario Inteligente, Recetas, Finanzas Multimoneda y Cocina (KDS).",
+  title: "TCP POS",
+  description: "Punto de venta: caja, ventas e inventario.",
   manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "TCP POS",
-  },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "TCP POS" },
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAF3EB" },
-    { media: "(prefers-color-scheme: dark)", color: "#12100E" },
-  ],
+  themeColor: "#eef0f3",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" suppressHydrationWarning>
-      <body className="font-sans antialiased min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-        <Providers>{children}</Providers>
+    <html lang="es" className={outfit.variable}>
+      <body>
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

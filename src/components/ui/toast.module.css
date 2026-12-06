@@ -1,0 +1,65 @@
+.viewport {
+  position: fixed;
+  top: calc(12px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(440px, calc(100% - 32px));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 8px 18px 8px 8px;
+  border-radius: var(--r-pill);
+  background: var(--dock);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 500;
+  box-shadow: var(--shadow-float);
+  animation: toastIn 0.36s var(--ease-out) both;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.6;
+}
+
+.success {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.error {
+  background: var(--coral);
+  color: #fff;
+}
+
+.info {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+}

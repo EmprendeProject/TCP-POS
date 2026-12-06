@@ -1,0 +1,75 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--r-pill);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.sm {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.md {
+  height: 30px;
+  padding: 0 13px;
+  font-size: 13.5px;
+}
+
+.pill svg {
+  width: 12px;
+  height: 12px;
+}
+
+.md svg {
+  width: 14px;
+  height: 14px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.lime {
+  background: var(--lime);
+  color: var(--ink);
+}
+.lime .dot {
+  background: var(--lime-ink);
+}
+.coral {
+  background: var(--coral);
+  color: #fff;
+}
+.blue {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.green {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.neutral {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+.dark {
+  background: var(--ink);
+  color: #fff;
+}
+.white {
+  background: var(--surface);
+  color: var(--ink);
+}
