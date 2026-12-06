@@ -38,18 +38,22 @@ export default async function JoinTeamPage({ params }: { params: Promise<{ token
   } = await supabase.auth.getUser();
 
   let alreadyMember = false;
+  let businessLogoUrl: string | null = null;
+  const admin = createAdminSupabaseClient();
+  const [{ data: biz }, { data: emp }] = await Promise.all([
+    admin.from("businesses").select("owner_user_id, logo_url").eq("id", payload.businessId).maybeSingle(),
+    user
+      ? admin
+          .from("employees")
+          .select("id")
+          .eq("business_id", payload.businessId)
+          .eq("user_id", user.id)
+          .eq("status", "active")
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  businessLogoUrl = biz?.logo_url ?? null;
   if (user) {
-    const admin = createAdminSupabaseClient();
-    const [{ data: biz }, { data: emp }] = await Promise.all([
-      admin.from("businesses").select("owner_user_id").eq("id", payload.businessId).maybeSingle(),
-      admin
-        .from("employees")
-        .select("id")
-        .eq("business_id", payload.businessId)
-        .eq("user_id", user.id)
-        .eq("status", "active")
-        .maybeSingle(),
-    ]);
     alreadyMember = biz?.owner_user_id === user.id || Boolean(emp);
   }
 
@@ -61,6 +65,8 @@ export default async function JoinTeamPage({ params }: { params: Promise<{ token
     <AuthLayout
       title={`Únete a ${payload.businessName}`}
       subtitle={`${payload.createdByName} te invitó como ${payload.roleName}. Podrás usar el POS en la PC y en tu teléfono.`}
+      brandLogoUrl={businessLogoUrl}
+      brandName={payload.businessName}
       footer={
         <>
           ¿Ya tienes acceso? <Link href="/login">Inicia sesión</Link>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Boxes, Package, Plus, Search, TriangleAlert, Wallet } from "lucide-react";
+import { Boxes, Package, Plus, Search, TriangleAlert, Upload, Wallet } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { formatQty, formatUSD } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/shell/page-header";
 import { normalize } from "@/features/pos/cart";
 import { createProductAction } from "./actions";
+import { BulkImportSheet } from "./bulk-import-sheet";
 import { ProductForm } from "./product-form";
 import { ProductSheet } from "./product-sheet";
 import type { InventoryData } from "./queries";
@@ -36,6 +37,7 @@ export function InventoryView({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [newOpen, setNewOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [newError, setNewError] = useState<string>();
   const [formKey, setFormKey] = useState(0);
   const [creating, startCreating] = useTransition();
@@ -80,16 +82,26 @@ export function InventoryView({
         title="Inventario"
         right={
           canManageProducts ? (
-            <IconButton label="Nuevo producto" variant="lime" onClick={openNew}>
-              <Plus />
-            </IconButton>
+            <div className={styles.headerTools}>
+              <IconButton label="Importar inventario masivo" onClick={() => setBulkOpen(true)}>
+                <Upload />
+              </IconButton>
+              <IconButton label="Nuevo producto" variant="lime" onClick={openNew}>
+                <Plus />
+              </IconButton>
+            </div>
           ) : undefined
         }
         actions={
           canManageProducts ? (
-            <Button icon={<Plus />} onClick={openNew}>
-              Nuevo producto
-            </Button>
+            <>
+              <Button variant="outline" icon={<Upload />} onClick={() => setBulkOpen(true)}>
+                Importar masivo
+              </Button>
+              <Button icon={<Plus />} onClick={openNew}>
+                Nuevo producto
+              </Button>
+            </>
           ) : undefined
         }
       />
@@ -145,9 +157,14 @@ export function InventoryView({
           }
           action={
             canManageProducts ? (
-              <Button icon={<Plus />} onClick={openNew}>
-                Nuevo producto
-              </Button>
+              <div className={styles.emptyActions}>
+                <Button icon={<Plus />} onClick={openNew}>
+                  Nuevo producto
+                </Button>
+                <Button variant="outline" icon={<Upload />} onClick={() => setBulkOpen(true)}>
+                  Subir Excel / CSV
+                </Button>
+              </div>
             ) : undefined
           }
         />
@@ -231,6 +248,15 @@ export function InventoryView({
         canManageProducts={canManageProducts}
         canAdjustStock={canAdjustStock}
       />
+
+      {canManageProducts && (
+        <BulkImportSheet
+          open={bulkOpen}
+          onClose={() => setBulkOpen(false)}
+          existingProducts={data.products}
+          canAdjustStock={canAdjustStock}
+        />
+      )}
     </>
   );
 }

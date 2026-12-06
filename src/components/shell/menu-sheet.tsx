@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { LogOut, RefreshCw } from "lucide-react";
+import { LogOut, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { signOutAction } from "@/features/auth/actions";
 import { cx } from "@/lib/cx";
 import { formatRate } from "@/lib/format";
@@ -17,12 +17,14 @@ export function MenuSheet({
   open,
   onClose,
   onOpenRate,
+  onOpenProfile,
   pathname,
   info,
 }: {
   open: boolean;
   onClose: () => void;
   onOpenRate: () => void;
+  onOpenProfile: () => void;
   pathname: string;
   info: ShellInfo;
 }) {
@@ -35,7 +37,16 @@ export function MenuSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      headerStart={<span className={styles.avatar}>{info.businessName.charAt(0).toUpperCase()}</span>}
+      headerStart={
+        <span className={cx(styles.avatar, info.businessLogoUrl && styles.avatarLogo)}>
+          {info.businessLogoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={info.businessLogoUrl} alt="" />
+          ) : (
+            info.businessName.charAt(0).toUpperCase()
+          )}
+        </span>
+      }
       title={info.businessName}
       description={`${info.userName} · ${info.roleName}`}
     >
@@ -76,6 +87,16 @@ export function MenuSheet({
           </Pill>
         </div>
       )}
+
+      <div className={styles.row}>
+        <div>
+          <p className={styles.rowLabel}>{info.canManageBusiness ? "Negocio y perfil" : "Mi perfil"}</p>
+          <p className={styles.rowValue}>{info.canManageBusiness ? "Logo, marca y datos" : info.userName}</p>
+        </div>
+        <Button variant="soft" size="sm" icon={<SlidersHorizontal />} onClick={onOpenProfile}>
+          Personalizar
+        </Button>
+      </div>
 
       <div className={styles.account}>
         <p className={styles.email}>{info.email}</p>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { syncAutoRateAction } from "@/features/settings/actions";
+import { ProfileSettingsSheet } from "@/features/settings/profile-sheet";
 import { cx } from "@/lib/cx";
 import { formatRate } from "@/lib/format";
 import { hasPermission } from "@/lib/permissions";
@@ -21,6 +22,7 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
   const toast = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const syncInFlight = useRef(false);
   const lastCheckAt = useRef(0);
 
@@ -33,7 +35,12 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
   const homeHref = visibleNav[0]?.href ?? "/";
 
   const api = useMemo(
-    () => ({ info, openMenu: () => setMenuOpen(true), openRate: () => setRateOpen(true) }),
+    () => ({
+      info,
+      openMenu: () => setMenuOpen(true),
+      openRate: () => setRateOpen(true),
+      openProfile: () => setProfileOpen(true),
+    }),
     [info]
   );
 
@@ -95,7 +102,14 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
       <div className={styles.topWrap}>
         <header className={styles.topnav}>
           <Link href={homeHref} className={styles.brand}>
-            <LogoMark />
+            {info.businessLogoUrl ? (
+              <span className={styles.brandLogo}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={info.businessLogoUrl} alt="" />
+              </span>
+            ) : (
+              <LogoMark />
+            )}
             <span>{info.businessName}</span>
           </Link>
 
@@ -130,7 +144,14 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
               <RefreshCw aria-hidden />
             </button>
             <button type="button" className={styles.user} onClick={() => setMenuOpen(true)}>
-              <span className={styles.avatar}>{info.userName.charAt(0).toUpperCase()}</span>
+              <span className={styles.avatar}>
+                {info.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={info.avatarUrl} alt="" />
+                ) : (
+                  info.userName.charAt(0).toUpperCase()
+                )}
+              </span>
               <span className={styles.userInfo}>
                 <span className={styles.userName}>{info.userName}</span>
                 <span className={styles.userRole}>{info.roleName}</span>
@@ -170,6 +191,10 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
           setMenuOpen(false);
           setRateOpen(true);
         }}
+        onOpenProfile={() => {
+          setMenuOpen(false);
+          setProfileOpen(true);
+        }}
         pathname={pathname}
         info={info}
       />
@@ -181,6 +206,7 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
         autoRate={info.autoRate}
         canEdit={canUpdateRate}
       />
+      <ProfileSettingsSheet open={profileOpen} onClose={() => setProfileOpen(false)} info={info} />
     </ShellContext.Provider>
   );
 }

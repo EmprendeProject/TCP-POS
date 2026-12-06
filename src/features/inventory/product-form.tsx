@@ -3,6 +3,8 @@
 import { useId, useState, type FormEvent } from "react";
 import { formatUSD } from "@/lib/format";
 import { NumberField, TextField, parseNumber } from "@/components/ui/field";
+import { ImagePicker } from "@/components/ui/image-picker";
+import { ProductThumb } from "@/components/ui/product-thumb";
 import type { ProductInput } from "./actions";
 import styles from "./inventory.module.css";
 
@@ -12,6 +14,7 @@ type Initial = Partial<{
   name: string;
   category: string;
   sku: string;
+  imageUrl: string | null;
   price: number;
   cost: number;
   minStock: number;
@@ -43,6 +46,7 @@ export function ProductForm({
   const [name, setName] = useState(initial.name ?? "");
   const [category, setCategory] = useState(initial.category ?? "");
   const [sku, setSku] = useState(initial.sku ?? "");
+  const [imageUrl, setImageUrl] = useState<string | null>(initial.imageUrl ?? null);
   const [price, setPrice] = useState(numText(initial.price));
   const [cost, setCost] = useState(numText(initial.cost));
   const [minStock, setMinStock] = useState(numText(initial.minStock));
@@ -60,10 +64,11 @@ export function ProductForm({
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const values = {
+    const values: ProductFormValues = {
       name: name.trim(),
       category: category.trim() || undefined,
       sku: sku.trim() || undefined,
+      imageUrl,
       price: num(price),
       cost: num(cost),
       minStock: num(minStock),
@@ -82,7 +87,25 @@ export function ProductForm({
 
   return (
     <form id={formId} className={styles.form} onSubmit={submit} noValidate>
-      <TextField label="Nombre" placeholder="Ej. Harina PAN 1kg" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!initial.name} />
+      <ImagePicker
+        label="Foto del producto"
+        hint="Opcional · tómala con tu cámara o súbela desde galería."
+        value={imageUrl}
+        folder="products"
+        shape="square"
+        fit="cover"
+        maxSize={800}
+        fallback={<ProductThumb name={name.trim() || "PR"} size={68} />}
+        onChange={setImageUrl}
+      />
+
+      <TextField
+        label="Nombre"
+        placeholder="Ej. Harina PAN 1kg"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        autoFocus={!initial.name}
+      />
       <TextField
         label="Categoría"
         placeholder="Ej. Víveres"

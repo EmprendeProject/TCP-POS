@@ -3,18 +3,49 @@ import { LogoMark } from "@/components/shell/logo";
 import styles from "./auth.module.css";
 
 /** Pantallas de acceso: formulario + (en escritorio) un panel oscuro con un ticket de muestra. */
-export function AuthLayout({ title, subtitle, children, footer }: {
+export function AuthLayout({
+  title,
+  subtitle,
+  children,
+  footer,
+  brandLogoUrl,
+  brandName,
+}: {
   title: string;
   subtitle: string;
   children: ReactNode;
   footer?: ReactNode;
+  brandLogoUrl?: string | null;
+  brandName?: string;
 }) {
+  const brandIcon = (size: number) =>
+    brandLogoUrl ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={brandLogoUrl}
+        alt=""
+        width={size}
+        height={size}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: Math.round(size * 0.28),
+          objectFit: "contain",
+          background: "#fff",
+          padding: 4,
+          flex: "none",
+        }}
+      />
+    ) : (
+      <LogoMark size={size} />
+    );
+
   return (
     <div className={styles.page}>
       <aside className={styles.showcase} aria-hidden>
         <div className={styles.brand}>
-          <LogoMark size={44} />
-          <span>TCP POS</span>
+          {brandIcon(44)}
+          <span>{brandName ?? "TCP POS"}</span>
         </div>
         <div className={styles.mock}>
           <span className={styles.mockPill}>
@@ -41,9 +72,7 @@ export function AuthLayout({ title, subtitle, children, footer }: {
 
       <main className={styles.formSide}>
         <div className={styles.formInner}>
-          <div className={styles.mobileBrand}>
-            <LogoMark size={56} />
-          </div>
+          <div className={styles.mobileBrand}>{brandIcon(56)}</div>
           <h1 className={styles.title}>{title}</h1>
           <p className={styles.subtitle}>{subtitle}</p>
           <div className={styles.card}>{children}</div>

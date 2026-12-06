@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { resolveBrandAccent } from "@/lib/branding";
 import { getAppContext } from "@/lib/context";
 import { hasPermission } from "@/lib/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isValidImageUrl, uploadMediaImage, type MediaFolder } from "@/lib/supabase/storage";
 import {
   AUTO_RATE_CONFIG_KEY,
   fetchLiveRates,
@@ -186,4 +188,134 @@ export async function syncAutoRateAction(options?: {
 
   revalidatePath("/", "layout");
   return { updated: true, rate: quote.rate, source: ctx.autoRate.source };
+}
+
+/* ---------- Carga de imágenes (logo, avatar y fotos de productos) ---------- */
+
+const FOLDER_SCHEMA = z.enum(["branding", "avatars", "products"]);
+
+export async function uploadImageAction(formData: FormData): Promise<{ url?: string; error?: string }> {
+  const ctx = await getAppContext();
+  const folderParsed = FOLDER_SCHEMA.safeParse(formData.get("folder"));
+  if (!folderParsed.success) return { error: "Destino de imagen inválido." };
+  const folder: MediaFolder = folderParsed.data;
+
+  if (folder === "branding" && !ctx.canManageBusiness) {
+    return { error: "Solo administradores pueden cambiar el logo del negocio." };
+  }
+  if (folder === "products" && !hasPermission(ctx.permissions, "products.manage")) {
+    return { error: "No tienes permiso para gestionar fotos de productos." };
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Selecciona una imagen válida." };
+  }
+
+  try {
+    const url = await uploadMediaImage({ businessId: ctx.businessId, folder, file });
+    return { url };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "No se pudo subir la imagen." };
+  }
+}
+
+/* ---------- Personalización del perfil y negocio ---------- */
+
+const profileSchema = z.object({
+  fullName: z.string().trim().min(2, "Ingresa tu nombre.").max(120),
+  phone: z.string().trim().max(40).optional(),
+  avatarUrl: z.string().trim().max(500_000).nullable().optional(),
+});
+
+export async function updateProfileAction(input: z.infer<typeof profileSchema>): Promise<{ error?: string }> {
+  const parsed = profileSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.errors[0]?.message ?? "Datos de perfil inválidos." };
+
+  const d = parsed.data;
+  const cleanAvatar = d.avatarUrl?.trim() || null;
+  if (cleanAvatar && !isValidImageUrl(cleanAvatar)) {
+    return { error: "La imagen de perfil no es válida." };
+  }
+
+  const ctx = await getAppContext();
+  const supabase = await createServerSupabaseClient();
+
+  const { error } = await supabase.from("users_profile").upsert(
+    {
+      id: ctx.userId,
+      full_name: d.fullName,
+      phone: d.phone || null,
+      avatar_url: cleanAvatar,
+      default_business_id: ctx.businessId,
+      default_branch_id: ctx.branchId,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" }
+  );
+  if (error) return { error: error.message };
+
+  // Sincronizamos el nombre y teléfono en el registro de empleado de este negocio.
+  await supabase
+    .from("employees")
+    .update({ full_name: d.fullName, phone: d.phone || null, updated_at: new Date().toISOString() })
+    .eq("business_id", ctx.businessId)
+    .eq("user_id", ctx.userId);
+
+  revalidatePath("/", "layout");
+  return {};
+}
+
+const businessSchema = z.object({
+  name: z.string().trim().min(2, "Ingresa el nombre del negocio.").max(120),
+  branchName: z.string().trim().min(2, "Ingresa el nombre de la sucursal.").max(100),
+  taxId: z.string().trim().max(40).optional(),
+  phone: z.string().trim().max(40).optional(),
+  address: z.string().trim().max(240).optional(),
+  logoUrl: z.string().trim().max(500_000).nullable().optional(),
+  primaryColor: z.string().trim().optional(),
+});
+
+export async function updateBusinessProfileAction(input: z.infer<typeof businessSchema>): Promise<{ error?: string }> {
+  const parsed = businessSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.errors[0]?.message ?? "Datos del negocio inválidos." };
+
+  const ctx = await getAppContext();
+  if (!ctx.canManageBusiness) {
+    return { error: "Solo el propietario o administrador puede personalizar el negocio." };
+  }
+
+  const d = parsed.data;
+  const cleanLogo = d.logoUrl?.trim() || null;
+  if (cleanLogo && !isValidImageUrl(cleanLogo)) {
+    return { error: "El logo seleccionado no es válido." };
+  }
+
+  const accent = resolveBrandAccent(d.primaryColor);
+  const supabase = await createServerSupabaseClient();
+
+  const { error } = await supabase
+    .from("businesses")
+    .update({
+      name: d.name,
+      tax_id: d.taxId || null,
+      phone: d.phone || null,
+      address: d.address || null,
+      logo_url: cleanLogo,
+      branding_json: { primaryColor: accent.lime, accentName: accent.id },
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", ctx.businessId);
+  if (error) return { error: error.message };
+
+  if (d.branchName !== ctx.branchName) {
+    await supabase
+      .from("branches")
+      .update({ name: d.branchName, updated_at: new Date().toISOString() })
+      .eq("id", ctx.branchId)
+      .eq("business_id", ctx.businessId);
+  }
+
+  revalidatePath("/", "layout");
+  return {};
 }

@@ -25,8 +25,15 @@ export type AppContext = {
   userId: string;
   email: string;
   fullName: string;
+  phone: string | null;
+  avatarUrl: string | null;
   businessId: string;
   businessName: string;
+  businessLogoUrl: string | null;
+  businessTaxId: string | null;
+  businessPhone: string | null;
+  businessAddress: string | null;
+  brandColor: string | null;
   branchId: string;
   branchName: string;
   warehouseId: string | null;
@@ -35,6 +42,7 @@ export type AppContext = {
   autoRate: AutoRateConfig;
   openSession: OpenSession | null;
   isOwner: boolean;
+  canManageBusiness: boolean;
   roleCode: string;
   roleName: string;
   permissions: PermissionCode[];
@@ -64,10 +72,14 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
   const [{ data: profile }, { data: businesses }] = await Promise.all([
     supabase
       .from("users_profile")
-      .select("full_name, default_business_id, default_branch_id")
+      .select("full_name, phone, avatar_url, default_business_id, default_branch_id")
       .eq("id", user.id)
       .maybeSingle(),
-    supabase.from("businesses").select("id, name, owner_user_id").eq("is_active", true).order("created_at"),
+    supabase
+      .from("businesses")
+      .select("id, name, owner_user_id, logo_url, tax_id, phone, address, branding_json")
+      .eq("is_active", true)
+      .order("created_at"),
   ]);
 
   if (!businesses || businesses.length === 0) redirect("/onboarding");
@@ -139,14 +151,24 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
     .filter((c): c is string => typeof c === "string");
 
   const permissions = resolveEffectivePermissions(isOwner, rolePerms, emp?.custom_permissions_json);
+  const roleCode = isOwner ? "superadmin" : (emp?.roles?.code ?? "seller");
+  const branding = business.branding_json as { primaryColor?: unknown } | null;
+  const brandColor = typeof branding?.primaryColor === "string" ? branding.primaryColor : null;
 
   return {
     userId: user.id,
     email: user.email ?? "",
     fullName:
       profile?.full_name || (user.user_metadata?.full_name as string | undefined) || user.email?.split("@")[0] || "Usuario",
+    phone: profile?.phone ?? null,
+    avatarUrl: profile?.avatar_url ?? null,
     businessId: business.id,
     businessName: business.name,
+    businessLogoUrl: business.logo_url ?? null,
+    businessTaxId: business.tax_id ?? null,
+    businessPhone: business.phone ?? null,
+    businessAddress: business.address ?? null,
+    brandColor,
     branchId: branch.id,
     branchName: branch.name,
     warehouseId: warehouse?.id ?? null,
@@ -163,7 +185,8 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
         }
       : null,
     isOwner,
-    roleCode: isOwner ? "superadmin" : (emp?.roles?.code ?? "seller"),
+    canManageBusiness: isOwner || roleCode === "superadmin" || roleCode === "admin",
+    roleCode,
     roleName: isOwner ? "Propietario" : (emp?.roles?.name ?? "Empleado"),
     permissions,
   };

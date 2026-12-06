@@ -376,6 +376,7 @@ export function ProductSheet({
               name: product.name,
               category: product.categoryName ?? "",
               sku: product.sku ?? "",
+              imageUrl: product.imageUrl,
               price: product.price,
               cost: product.cost,
               minStock: product.minStock,

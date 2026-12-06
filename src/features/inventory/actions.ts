@@ -2,9 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { normalize } from "@/features/pos/cart";
 import { getAppContext } from "@/lib/context";
 import { hasPermission } from "@/lib/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isValidImageUrl } from "@/lib/supabase/storage";
+import {
+  MAX_BULK_ROWS,
+  mapGridToBulkProducts,
+  parseDelimitedText,
+  type BulkParseResult,
+} from "./bulk-parser";
+import { readXlsxGrid } from "./xlsx-reader";
 
 type Supabase = Awaited<ReturnType<typeof createServerSupabaseClient>>;
 
@@ -42,6 +51,7 @@ const productSchema = z.object({
   name: z.string().trim().min(2, "Ingresa el nombre del producto.").max(120),
   category: z.string().trim().max(60).optional(),
   sku: z.string().trim().max(60).optional(),
+  imageUrl: z.string().trim().max(500_000).nullable().optional(),
   price: z.number().min(0, "El precio no puede ser negativo."),
   cost: z.number().min(0, "El costo no puede ser negativo."),
   minStock: z.number().min(0, "El stock mínimo no puede ser negativo."),
@@ -59,6 +69,8 @@ export async function createProductAction(input: ProductInput & { initialStock: 
   if (!ctx.warehouseId) return { error: "Tu sucursal no tiene un almacén configurado." };
   const supabase = await createServerSupabaseClient();
   const d = parsed.data;
+  const cleanImage = d.imageUrl?.trim() || null;
+  if (cleanImage && !isValidImageUrl(cleanImage)) return { error: "La foto del producto no es válida." };
 
   try {
     const categoryId = await resolveCategory(supabase, ctx.businessId, d.category);
@@ -69,6 +81,7 @@ export async function createProductAction(input: ProductInput & { initialStock: 
         category_id: categoryId,
         name: d.name,
         sku: d.sku || null,
+        image_url: cleanImage,
         product_type: "simple",
         sale_price_usd: d.price,
         manual_cost_usd: d.cost,
@@ -128,6 +141,8 @@ export async function updateProductAction(input: ProductInput & { id: string }):
   if (!hasPermission(ctx.permissions, "products.manage")) return { error: "No tienes permiso para editar productos." };
   const supabase = await createServerSupabaseClient();
   const d = parsed.data;
+  const cleanImage = d.imageUrl === undefined ? undefined : d.imageUrl?.trim() || null;
+  if (cleanImage && !isValidImageUrl(cleanImage)) return { error: "La foto del producto no es válida." };
 
   try {
     const { data: current } = await supabase
@@ -145,6 +160,7 @@ export async function updateProductAction(input: ProductInput & { id: string }):
         name: d.name,
         category_id: categoryId,
         sku: d.sku || null,
+        ...(cleanImage !== undefined ? { image_url: cleanImage } : {}),
         sale_price_usd: d.price,
         min_stock: d.minStock,
         // El costo de productos con receta lo calcula la receta.
@@ -288,4 +304,315 @@ export async function getMovementsAction(productId: string): Promise<{ error?: s
       notes: m.notes,
     })),
   };
+}
+
+/* ---------- Importación masiva de inventario ---------- */
+
+export async function parseBulkFileAction(formData: FormData): Promise<{ error?: string; result?: BulkParseResult }> {
+  const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "products.manage")) {
+    return { error: "No tienes permiso para importar productos." };
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Selecciona un archivo CSV o Excel (.xlsx)." };
+  }
+  if (file.size > 4 * 1024 * 1024) {
+    return { error: "El archivo supera el límite de 4 MB." };
+  }
+
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".xls")) {
+    return { error: "Formato .xls antiguo no soportado. Guárdalo en Excel como .xlsx o .csv." };
+  }
+
+  try {
+    const buf = Buffer.from(await file.arrayBuffer());
+    let grid: string[][];
+    if (name.endsWith(".xlsx")) {
+      grid = readXlsxGrid(buf);
+    } else {
+      // Decodifica UTF-8 estricto; si viene en Windows-1252 / Latin-1 (Excel antiguo), hace fallback limpio.
+      let text: string;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+      } catch {
+        text = new TextDecoder("latin1").decode(buf);
+      }
+      grid = parseDelimitedText(text);
+    }
+
+    const result = mapGridToBulkProducts(grid);
+    if (result.rows.length === 0) {
+      return { error: "El archivo no contiene filas de productos." };
+    }
+    return { result };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "No se pudo leer el archivo." };
+  }
+}
+
+const bulkRowSchema = z.object({
+  rowNumber: z.number().int().positive(),
+  name: z.string().trim().min(2).max(120),
+  category: z.string().trim().max(60).optional(),
+  sku: z.string().trim().max(60).optional(),
+  imageUrl: z.string().trim().max(1000).optional(),
+  price: z.number().min(0),
+  cost: z.number().min(0),
+  stock: z.number().min(0).nullable(),
+  minStock: z.number().min(0),
+});
+
+const bulkImportSchema = z.object({
+  rows: z.array(bulkRowSchema).min(1, "No hay filas válidas para importar.").max(MAX_BULK_ROWS),
+  onDuplicate: z.enum(["update", "skip"]).default("update"),
+  existingStockMode: z.enum(["ignore", "add", "set"]).default("ignore"),
+});
+
+export type BulkImportSummary = {
+  created: number;
+  updated: number;
+  skipped: number;
+  failed: Array<{ rowNumber: number; name: string; error: string }>;
+};
+
+export async function bulkImportProductsAction(
+  input: z.infer<typeof bulkImportSchema>
+): Promise<{ error?: string; summary?: BulkImportSummary }> {
+  const parsed = bulkImportSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.errors[0]?.message ?? "Datos de importación inválidos." };
+
+  const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "products.manage")) {
+    return { error: "No tienes permiso para importar productos." };
+  }
+  if (!ctx.warehouseId) {
+    return { error: "Tu sucursal no tiene un almacén configurado." };
+  }
+
+  const { rows, onDuplicate, existingStockMode } = parsed.data;
+  const needsAdjustPerm =
+    (onDuplicate === "update" && existingStockMode !== "ignore") || rows.some((r) => r.stock !== null && r.stock > 0);
+  if (needsAdjustPerm && !hasPermission(ctx.permissions, "inventory.adjust")) {
+    return { error: "Necesitas permiso para mover stock para cargar cantidades iniciales o actualizar existencias." };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const [{ data: existingProducts }, { data: existingCategories }] = await Promise.all([
+    supabase
+      .from("products")
+      .select("id, name, sku, has_recipe, track_inventory")
+      .eq("business_id", ctx.businessId)
+      .eq("is_active", true),
+    supabase.from("categories").select("id, slug").eq("business_id", ctx.businessId),
+  ]);
+
+  const bySku = new Map<string, { id: string; has_recipe: boolean; track_inventory: boolean }>();
+  const byName = new Map<string, { id: string; has_recipe: boolean; track_inventory: boolean }>();
+  for (const p of existingProducts ?? []) {
+    const entry = { id: p.id, has_recipe: p.has_recipe, track_inventory: p.track_inventory };
+    if (p.sku) bySku.set(p.sku.trim().toLowerCase(), entry);
+    byName.set(normalize(p.name), entry);
+  }
+
+  const categoryBySlug = new Map<string, string>((existingCategories ?? []).map((c) => [c.slug, c.id]));
+
+  async function ensureCategory(name?: string): Promise<string | null> {
+    const clean = name?.trim();
+    if (!clean) return null;
+    const slug = slugify(clean) || "general";
+    const cached = categoryBySlug.get(slug);
+    if (cached) return cached;
+
+    const { data: created, error } = await supabase
+      .from("categories")
+      .insert({ business_id: ctx.businessId, name: clean, slug, color: "#CDEB7C", icon: "package" })
+      .select("id")
+      .single();
+    if (error) {
+      // Si ya existía inactiva/concurrente, la buscamos.
+      const { data: found } = await supabase
+        .from("categories")
+        .select("id")
+        .eq("business_id", ctx.businessId)
+        .eq("slug", slug)
+        .maybeSingle();
+      if (found) {
+        categoryBySlug.set(slug, found.id);
+        return found.id;
+      }
+      throw new Error(error.message);
+    }
+    categoryBySlug.set(slug, created.id);
+    return created.id;
+  }
+
+  const summary: BulkImportSummary = { created: 0, updated: 0, skipped: 0, failed: [] };
+
+  for (const row of rows) {
+    try {
+      const match =
+        (row.sku ? bySku.get(row.sku.trim().toLowerCase()) : undefined) ?? byName.get(normalize(row.name));
+      const categoryId = row.category ? await ensureCategory(row.category) : null;
+
+      if (match) {
+        if (onDuplicate === "skip") {
+          summary.skipped += 1;
+          continue;
+        }
+
+        const updatePatch: Record<string, unknown> = {
+          name: row.name,
+          sale_price_usd: row.price,
+          min_stock: row.minStock,
+          updated_at: new Date().toISOString(),
+        };
+        if (categoryId) updatePatch.category_id = categoryId;
+        if (row.sku) updatePatch.sku = row.sku;
+        if (row.imageUrl && isValidImageUrl(row.imageUrl)) updatePatch.image_url = row.imageUrl;
+        if (!match.has_recipe) {
+          updatePatch.manual_cost_usd = row.cost;
+          updatePatch.calculated_cost_usd = row.cost;
+        }
+
+        const { error: updErr } = await supabase
+          .from("products")
+          .update(updatePatch)
+          .eq("id", match.id)
+          .eq("business_id", ctx.businessId);
+        if (updErr) {
+          summary.failed.push({ rowNumber: row.rowNumber, name: row.name, error: updErr.message });
+          continue;
+        }
+
+        await supabase
+          .from("inventories")
+          .update({ min_stock: row.minStock })
+          .eq("warehouse_id", ctx.warehouseId)
+          .eq("product_id", match.id);
+
+        if (!match.has_recipe && row.stock !== null && existingStockMode !== "ignore") {
+          if (!match.track_inventory) {
+            await supabase.from("products").update({ track_inventory: true }).eq("id", match.id);
+          }
+          if (existingStockMode === "set" || row.stock > 0) {
+            const movementType =
+              existingStockMode === "set" ? "physical_count" : row.cost > 0 ? "purchase_in" : "manual_in";
+            const { error: stockErr } = await supabase.rpc("adjust_inventory_atomic", {
+              p_business_id: ctx.businessId,
+              p_branch_id: ctx.branchId,
+              p_warehouse_id: ctx.warehouseId,
+              p_item_type: "product",
+              p_item_id: match.id,
+              p_movement_type: movementType,
+              p_input_qty: row.stock,
+              p_use_purchase_unit: false,
+              p_unit_cost_usd: existingStockMode === "add" && row.cost > 0 ? row.cost : null,
+              p_notes: existingStockMode === "set" ? "Conteo por importación masiva" : "Entrada por importación masiva",
+            });
+            if (stockErr) {
+              summary.failed.push({ rowNumber: row.rowNumber, name: row.name, error: stockErr.message });
+              continue;
+            }
+          }
+        }
+
+        summary.updated += 1;
+      } else {
+        const { data: created, error: insErr } = await supabase
+          .from("products")
+          .insert({
+            business_id: ctx.businessId,
+            category_id: categoryId,
+            name: row.name,
+            sku: row.sku || null,
+            image_url: row.imageUrl && isValidImageUrl(row.imageUrl) ? row.imageUrl : null,
+            product_type: "simple",
+            sale_price_usd: row.price,
+            manual_cost_usd: row.cost,
+            calculated_cost_usd: row.cost,
+            has_recipe: false,
+            track_inventory: true,
+            min_stock: row.minStock,
+            is_available: true,
+            is_active: true,
+          })
+          .select("id")
+          .single();
+
+        if (insErr) {
+          summary.failed.push({ rowNumber: row.rowNumber, name: row.name, error: insErr.message });
+          continue;
+        }
+
+        const entry = { id: created.id, has_recipe: false, track_inventory: true };
+        if (row.sku) bySku.set(row.sku.trim().toLowerCase(), entry);
+        byName.set(normalize(row.name), entry);
+
+        if (row.stock !== null && row.stock > 0) {
+          const { error: stockErr } = await supabase.rpc("adjust_inventory_atomic", {
+            p_business_id: ctx.businessId,
+            p_branch_id: ctx.branchId,
+            p_warehouse_id: ctx.warehouseId,
+            p_item_type: "product",
+            p_item_id: created.id,
+            p_movement_type: row.cost > 0 ? "purchase_in" : "manual_in",
+            p_input_qty: row.stock,
+            p_use_purchase_unit: false,
+            p_unit_cost_usd: row.cost > 0 ? row.cost : null,
+            p_notes: "Stock inicial (importación masiva)",
+          });
+          if (stockErr) {
+            summary.failed.push({
+              rowNumber: row.rowNumber,
+              name: row.name,
+              error: `Producto creado, error cargando stock: ${stockErr.message}`,
+            });
+            continue;
+          }
+        } else {
+          await supabase.from("inventories").upsert(
+            {
+              business_id: ctx.businessId,
+              branch_id: ctx.branchId,
+              warehouse_id: ctx.warehouseId,
+              item_type: "product",
+              product_id: created.id,
+              quantity_on_hand: 0,
+              min_stock: row.minStock,
+              avg_unit_cost_usd: row.cost,
+            },
+            { onConflict: "warehouse_id,product_id" }
+          );
+        }
+
+        summary.created += 1;
+      }
+    } catch (err) {
+      summary.failed.push({
+        rowNumber: row.rowNumber,
+        name: row.name,
+        error: err instanceof Error ? err.message : "Error inesperado",
+      });
+    }
+  }
+
+  await supabase.from("audit_logs").insert({
+    business_id: ctx.businessId,
+    branch_id: ctx.branchId,
+    actor_user_id: ctx.userId,
+    action: "inventory_bulk_import",
+    entity_table: "products",
+    new_data_json: {
+      created: summary.created,
+      updated: summary.updated,
+      skipped: summary.skipped,
+      failed: summary.failed.length,
+    },
+  });
+
+  revalidatePath("/", "layout");
+  return { summary };
 }

@@ -7,9 +7,18 @@ import type { PermissionCode } from "@/lib/permissions";
 
 export type ShellInfo = {
   businessName: string;
+  businessLogoUrl: string | null;
+  businessTaxId: string | null;
+  businessPhone: string | null;
+  businessAddress: string | null;
+  brandColor: string;
+  branchName: string;
   userName: string;
+  userPhone: string | null;
+  avatarUrl: string | null;
   email: string;
   roleName: string;
+  canManageBusiness: boolean;
   permissions: PermissionCode[];
   rate: number;
   rateUpdatedAt: string | null;
@@ -21,6 +30,7 @@ export type ShellApi = {
   info: ShellInfo;
   openMenu: () => void;
   openRate: () => void;
+  openProfile: () => void;
 };
 
 export const ShellContext = createContext<ShellApi | null>(null);
