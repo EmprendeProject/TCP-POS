@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext } from "@/lib/context";
+import { hasPermission } from "@/lib/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createServerSupabaseClient>>;
@@ -54,6 +55,7 @@ export async function createProductAction(input: ProductInput & { initialStock: 
   if (!parsed.success) return { error: parsed.error.errors[0]?.message };
 
   const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "products.manage")) return { error: "No tienes permiso para crear productos." };
   if (!ctx.warehouseId) return { error: "Tu sucursal no tiene un almacén configurado." };
   const supabase = await createServerSupabaseClient();
   const d = parsed.data;
@@ -123,6 +125,7 @@ export async function updateProductAction(input: ProductInput & { id: string }):
   if (!parsed.success) return { error: parsed.error.errors[0]?.message };
 
   const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "products.manage")) return { error: "No tienes permiso para editar productos." };
   const supabase = await createServerSupabaseClient();
   const d = parsed.data;
 
@@ -169,6 +172,7 @@ export async function updateProductAction(input: ProductInput & { id: string }):
 
 export async function archiveProductAction(id: string): Promise<Result> {
   const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "products.manage")) return { error: "No tienes permiso para archivar productos." };
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase
     .from("products")
@@ -198,6 +202,7 @@ export async function moveStockAction(input: z.infer<typeof moveSchema>): Promis
   if (d.kind !== "count" && d.quantity <= 0) return { error: "Ingresa una cantidad mayor a cero." };
 
   const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "inventory.adjust")) return { error: "No tienes permiso para mover stock." };
   if (!ctx.warehouseId) return { error: "Tu sucursal no tiene un almacén configurado." };
   const supabase = await createServerSupabaseClient();
 
@@ -263,6 +268,7 @@ export type Movement = {
 
 export async function getMovementsAction(productId: string): Promise<{ error?: string; movements?: Movement[] }> {
   const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "inventory.view")) return { error: "No tienes permiso para consultar inventario." };
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("inventory_movements")

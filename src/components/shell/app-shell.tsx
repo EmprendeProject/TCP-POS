@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, RefreshCw } from "lucide-react";
+import { syncAutoRateAction } from "@/features/settings/actions";
 import { cx } from "@/lib/cx";
 import { formatRate } from "@/lib/format";
+import { hasPermission } from "@/lib/permissions";
+import { useToast } from "@/components/ui/toast";
 import { LogoMark } from "./logo";
 import { MenuSheet } from "./menu-sheet";
 import { RateSheet } from "./rate-sheet";
@@ -14,28 +17,90 @@ import styles from "./app-shell.module.css";
 
 export function AppShell({ info, children }: { info: ShellInfo; children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const toast = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
+  const syncInFlight = useRef(false);
+  const lastCheckAt = useRef(0);
+
+  const visibleNav = useMemo(
+    () => NAV_ITEMS.filter((item) => hasPermission(info.permissions, item.permission)),
+    [info.permissions]
+  );
+
+  const canUpdateRate = hasPermission(info.permissions, "currency.update");
+  const homeHref = visibleNav[0]?.href ?? "/";
 
   const api = useMemo(
     () => ({ info, openMenu: () => setMenuOpen(true), openRate: () => setRateOpen(true) }),
     [info]
   );
 
-  // En "Vender" el dock se reemplaza por la barra de cobro del ticket.
+  // Sincronización periódica automática de tasa (BCV o USDT) mientras la app está abierta.
+  useEffect(() => {
+    if (!info.autoRate.enabled) return;
+    const intervalMs = info.autoRate.intervalMinutes * 60_000;
+
+    async function runSync(force: boolean) {
+      if (syncInFlight.current) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      syncInFlight.current = true;
+      lastCheckAt.current = Date.now();
+      try {
+        const res = await syncAutoRateAction({ force });
+        if (res.updated) {
+          router.refresh();
+          const sourceLabel = res.source === "usdt" ? "USDT" : "BCV";
+          toast.info(`Tasa ${sourceLabel} actualizada: Bs ${formatRate(res.rate)}`);
+        }
+      } catch {
+        // Silencioso: se volverá a intentar en el siguiente ciclo.
+      } finally {
+        syncInFlight.current = false;
+      }
+    }
+
+    // Al abrir la app, verifica si la tasa ya superó el intervalo configurado.
+    const updatedMs = info.rateUpdatedAt ? Date.parse(info.rateUpdatedAt) : 0;
+    if (!Number.isFinite(updatedMs) || Date.now() - updatedMs >= intervalMs) {
+      void runSync(false);
+    } else {
+      lastCheckAt.current = updatedMs;
+    }
+
+    const timer = window.setInterval(() => {
+      void runSync(true);
+    }, intervalMs);
+
+    function onVisible() {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastCheckAt.current >= intervalMs) {
+        void runSync(true);
+      }
+    }
+
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [info.autoRate.enabled, info.autoRate.source, info.autoRate.intervalMinutes, info.rateUpdatedAt, router, toast]);
+
+  // En "Vender" el dock se reemplaza por la barra de cobro del carrito.
   const isPos = isActivePath(pathname, "/vender");
 
   return (
     <ShellContext.Provider value={api}>
       <div className={styles.topWrap}>
         <header className={styles.topnav}>
-          <Link href="/" className={styles.brand}>
+          <Link href={homeHref} className={styles.brand}>
             <LogoMark />
             <span>{info.businessName}</span>
           </Link>
 
           <nav className={styles.nav} aria-label="Principal">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+            {visibleNav.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
@@ -49,14 +114,27 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
           </nav>
 
           <div className={styles.tools}>
-            <button type="button" className={styles.rateChip} onClick={() => setRateOpen(true)}>
+            <button
+              type="button"
+              className={styles.rateChip}
+              onClick={() => setRateOpen(true)}
+              title={
+                info.autoRate.enabled
+                  ? `Auto ${info.autoRate.source.toUpperCase()} cada ${info.autoRate.intervalMinutes} min`
+                  : "Tasa fija manual"
+              }
+            >
+              {info.autoRate.enabled && <span className={styles.liveDot} aria-hidden />}
               <span className={styles.rateLabel}>Tasa</span>
               <span className="num">Bs {formatRate(info.rate)}</span>
               <RefreshCw aria-hidden />
             </button>
             <button type="button" className={styles.user} onClick={() => setMenuOpen(true)}>
               <span className={styles.avatar}>{info.userName.charAt(0).toUpperCase()}</span>
-              <span className={styles.userName}>{info.userName}</span>
+              <span className={styles.userInfo}>
+                <span className={styles.userName}>{info.userName}</span>
+                <span className={styles.userRole}>{info.roleName}</span>
+              </span>
               <ChevronDown aria-hidden />
             </button>
           </div>
@@ -65,9 +143,9 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
 
       <main className={cx(styles.main, isPos && styles.mainPos)}>{children}</main>
 
-      {!isPos && (
+      {!isPos && visibleNav.length > 1 && (
         <nav className={styles.dock} aria-label="Principal">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          {visibleNav.map(({ href, label, icon: Icon }) => {
             const active = isActivePath(pathname, href);
             return (
               <Link
@@ -95,7 +173,14 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
         pathname={pathname}
         info={info}
       />
-      <RateSheet open={rateOpen} onClose={() => setRateOpen(false)} rate={info.rate} updatedAt={info.rateUpdatedAt} />
+      <RateSheet
+        open={rateOpen}
+        onClose={() => setRateOpen(false)}
+        rate={info.rate}
+        updatedAt={info.rateUpdatedAt}
+        autoRate={info.autoRate}
+        canEdit={canUpdateRate}
+      />
     </ShellContext.Provider>
   );
 }

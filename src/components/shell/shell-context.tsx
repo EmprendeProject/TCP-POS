@@ -1,14 +1,19 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { House, Package, ShoppingBag, Wallet, type LucideIcon } from "lucide-react";
+import { House, Package, ShoppingBag, Users, Wallet, type LucideIcon } from "lucide-react";
+import type { AutoRateConfig } from "@/features/settings/rates";
+import type { PermissionCode } from "@/lib/permissions";
 
 export type ShellInfo = {
   businessName: string;
   userName: string;
   email: string;
+  roleName: string;
+  permissions: PermissionCode[];
   rate: number;
   rateUpdatedAt: string | null;
+  autoRate: AutoRateConfig;
   cashOpen: boolean;
 };
 
@@ -26,13 +31,14 @@ export function useShell(): ShellApi {
   return ctx;
 }
 
-export type NavItem = { href: string; label: string; icon: LucideIcon };
+export type NavItem = { href: string; label: string; icon: LucideIcon; permission: PermissionCode };
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Inicio", icon: House },
-  { href: "/vender", label: "Vender", icon: ShoppingBag },
-  { href: "/caja", label: "Caja", icon: Wallet },
-  { href: "/inventario", label: "Inventario", icon: Package },
+  { href: "/", label: "Inicio", icon: House, permission: "dashboard.view" },
+  { href: "/vender", label: "Vender", icon: ShoppingBag, permission: "pos.sell" },
+  { href: "/caja", label: "Caja", icon: Wallet, permission: "cash.operate" },
+  { href: "/inventario", label: "Inventario", icon: Package, permission: "inventory.view" },
+  { href: "/equipo", label: "Equipo", icon: Users, permission: "employees.manage" },
 ];
 
 export function isActivePath(pathname: string, href: string): boolean {

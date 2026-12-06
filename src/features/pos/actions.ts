@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext } from "@/lib/context";
 import { startOfDay } from "@/lib/format";
+import { hasPermission } from "@/lib/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const saleSchema = z.object({
@@ -35,6 +36,10 @@ export async function createSaleAction(input: SaleInput): Promise<SaleResult> {
   if (!parsed.success) return { error: parsed.error.errors[0]?.message ?? "Datos de venta inválidos." };
 
   const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "pos.sell")) return { error: "No tienes permiso para registrar ventas." };
+  if (parsed.data.discountUsd > 0 && !hasPermission(ctx.permissions, "pos.discount")) {
+    return { error: "No tienes permiso para aplicar descuentos." };
+  }
   if (!ctx.openSession) return { error: "La caja está cerrada. Ábrela para poder cobrar." };
   if (!ctx.warehouseId) return { error: "Tu sucursal no tiene un almacén configurado." };
 
@@ -149,6 +154,7 @@ export async function getSalesHistoryAction(input?: {
 
   const { range, onlyMine } = parsed.data;
   const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "pos.sell")) return { error: "No tienes permiso para consultar el historial de ventas." };
   const supabase = await createServerSupabaseClient();
 
   let query = supabase

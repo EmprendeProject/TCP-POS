@@ -5,14 +5,17 @@ import { getSupabaseConfig } from "./config";
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
 const PUBLIC_PATHS = ["/login", "/registro"];
+// Rutas accesibles con o sin sesión iniciada (p. ej. enlace de invitación de empleados).
+const OPEN_PATHS = ["/unirme"];
 
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+  const isOpen = OPEN_PATHS.some((p) => pathname.startsWith(p));
   const { url, publishableKey, isConfigured } = getSupabaseConfig();
 
   if (!isConfigured) {
-    if (isPublic) return NextResponse.next({ request });
+    if (isPublic || isOpen) return NextResponse.next({ request });
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
@@ -35,6 +38,9 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (isOpen) {
+    return response;
+  }
   if (!user && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));
   }

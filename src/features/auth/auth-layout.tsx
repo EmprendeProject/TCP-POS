@@ -13,7 +13,7 @@ export function AuthLayout({ title, subtitle, children, footer }: {
     <div className={styles.page}>
       <aside className={styles.showcase} aria-hidden>
         <div className={styles.brand}>
-          <LogoMark size={40} />
+          <LogoMark size={44} />
           <span>TCP POS</span>
         </div>
         <div className={styles.mock}>
@@ -42,7 +42,7 @@ export function AuthLayout({ title, subtitle, children, footer }: {
       <main className={styles.formSide}>
         <div className={styles.formInner}>
           <div className={styles.mobileBrand}>
-            <LogoMark size={44} />
+            <LogoMark size={56} />
           </div>
           <h1 className={styles.title}>{title}</h1>
           <p className={styles.subtitle}>{subtitle}</p>

@@ -1,0 +1,732 @@
+/* ==========================================================================
+   Equipo y Roles
+   ========================================================================== */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+@media (min-width: 768px) {
+  .stats {
+    gap: 16px;
+  }
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+@media (min-width: 768px) {
+  .stat {
+    padding: 20px 22px;
+  }
+}
+
+.statLabel {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.statValue {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+/* ---------- Tarjeta guía rápida (móvil + PC) ---------- */
+
+.quickBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 16px 18px;
+  border-radius: var(--r-xl);
+  background: var(--dock);
+  color: #fff;
+}
+
+.quickBannerText {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.quickBannerTitle {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.quickBannerSub {
+  margin-top: 2px;
+  color: var(--dock-ink);
+  font-size: 13.5px;
+}
+
+.quickBannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.warnBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 14px;
+}
+
+.warnBanner svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 1px;
+}
+
+/* ---------- Invitaciones pendientes ---------- */
+
+.sectionBlock {
+  margin-bottom: 22px;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.sectionHeading h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.inviteList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 1024px) {
+  .inviteList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.inviteCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.inviteMain {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.inviteTop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inviteName {
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.inviteMeta {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.inviteActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* ---------- Filtros y lista de empleados ---------- */
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 1024px) {
+  .toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .search {
+    flex: 0 1 420px;
+  }
+}
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 1024px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+.memberRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  text-align: left;
+  transition:
+    transform 0.15s var(--ease-out),
+    box-shadow 0.2s ease;
+}
+
+@media (hover: hover) {
+  .memberRow:hover {
+    box-shadow: 0 14px 28px -18px rgba(14, 14, 29, 0.35);
+  }
+}
+
+.memberRow:active {
+  transform: scale(0.985);
+}
+
+.memberPaused {
+  opacity: 0.65;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.avatarDark {
+  background: var(--ink);
+  color: var(--lime);
+}
+
+.memberMain {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.memberTop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.memberName {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.memberEmail {
+  color: var(--ink-2);
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memberModules {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memberSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+}
+
+/* ---------- Formularios dentro de Sheets ---------- */
+
+.modeTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.modeTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.modeTab svg {
+  width: 16px;
+  height: 16px;
+}
+
+.modeTabActive {
+  background: var(--ink);
+  color: #fff;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pwRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pwField {
+  flex: 1;
+  min-width: 0;
+}
+
+.error {
+  padding: 11px 14px;
+  border-radius: var(--r-md);
+  background: var(--coral-soft);
+  color: #b4441c;
+  font-size: 13.5px;
+}
+
+/* ---------- Selector de rol y permisos ---------- */
+
+.rolePicker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fieldTitle {
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.roleGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 520px) {
+  .roleGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.roleCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  text-align: left;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s var(--ease-out);
+}
+
+.roleCard:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.roleCard:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.roleCardActive,
+.roleCardActive:hover:not(:disabled) {
+  background: var(--ink);
+  color: #fff;
+}
+
+.roleCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.roleName {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.roleCheck {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.roleCheck svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.8;
+}
+
+.roleDesc {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.roleCardActive .roleDesc {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.customToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 0.15s ease;
+}
+
+.customToggle:hover {
+  background: var(--surface-2);
+}
+
+.customToggleLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customToggleLeft svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-2);
+}
+
+.customArrow {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-3);
+  transition: transform 0.2s var(--ease-out);
+}
+
+.customArrowOpen {
+  transform: rotate(180deg);
+}
+
+.permGroups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.permGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.permGroupTitle {
+  padding: 0 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.permList {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.permRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  text-align: left;
+  transition: background-color 0.15s ease;
+}
+
+.permRow:hover:not(:disabled) {
+  background: #fafafa;
+}
+
+.permRow + .permRow {
+  border-top: 1px solid var(--line);
+}
+
+.permText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.permText strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.permText small {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.miniSwitch {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  transition: background-color 0.2s ease;
+}
+
+.miniSwitchOn {
+  background: var(--ink);
+}
+
+.miniSwitch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.2s var(--ease-out);
+}
+
+.miniSwitchOn span {
+  transform: translateX(18px);
+  background: var(--lime);
+}
+
+/* ---------- Resultado (acceso creado / enlace listo) ---------- */
+
+.readyBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 4px;
+  text-align: center;
+}
+
+.readyIcon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.readyIcon svg {
+  width: 34px;
+  height: 34px;
+  stroke-width: 2.4;
+}
+
+.readyTitle {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.readySub {
+  color: var(--ink-2);
+  font-size: 14px;
+  max-width: 360px;
+}
+
+.credBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.credRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.credRow span {
+  color: var(--ink-2);
+}
+
+.credRow strong {
+  font-weight: 600;
+  word-break: break-all;
+  text-align: right;
+}
+
+.linkBox {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+  text-align: left;
+}
+
+.shareActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+/* ---------- Estado del empleado en detalle ---------- */
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.statusInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.statusInfo strong {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.statusInfo small {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.ownerNote {
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--lime-soft);
+  color: var(--lime-ink);
+  font-size: 14px;
+}
+
+/* ---------- Página pública /unirme/[token] ---------- */
+
+.invitePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.joinBox {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

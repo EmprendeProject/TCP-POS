@@ -71,11 +71,15 @@ export function ProductSheet({
   open,
   onClose,
   categories,
+  canManageProducts = true,
+  canAdjustStock = true,
 }: {
   product: InvProduct | null;
   open: boolean;
   onClose: () => void;
   categories: Array<{ id: string; name: string }>;
+  canManageProducts?: boolean;
+  canAdjustStock?: boolean;
 }) {
   const toast = useToast();
   const [mode, setMode] = useState<Mode>("detail");
@@ -171,9 +175,11 @@ export function ProductSheet({
 
   const footer =
     mode === "detail" ? (
-      <Button variant="outline" block size="lg" icon={<Pencil />} onClick={() => go("edit")}>
-        Editar producto
-      </Button>
+      canManageProducts ? (
+        <Button variant="outline" block size="lg" icon={<Pencil />} onClick={() => go("edit")}>
+          Editar producto
+        </Button>
+      ) : undefined
     ) : mode === "edit" ? (
       <Button type="submit" form={formId} block size="lg" loading={pending}>
         Guardar cambios
@@ -228,19 +234,23 @@ export function ProductSheet({
               <span>Precio</span>
               <strong className="num">{formatUSD(product.price)}</strong>
             </div>
-            <div>
-              <span>Costo</span>
-              <strong className="num">{formatUSD(product.cost)}</strong>
-            </div>
-            <div>
-              <span>Margen</span>
-              <strong className="num">
-                {product.price > 0 ? `${Math.round(((product.price - product.cost) / product.price) * 100)}%` : "—"}
-              </strong>
-            </div>
+            {canManageProducts && (
+              <>
+                <div>
+                  <span>Costo</span>
+                  <strong className="num">{formatUSD(product.cost)}</strong>
+                </div>
+                <div>
+                  <span>Margen</span>
+                  <strong className="num">
+                    {product.price > 0 ? `${Math.round(((product.price - product.cost) / product.price) * 100)}%` : "—"}
+                  </strong>
+                </div>
+              </>
+            )}
           </div>
 
-          {!isRecipe && (
+          {!isRecipe && canAdjustStock && (
             <div className={styles.moveActions}>
               <Button icon={<PackagePlus />} onClick={() => go("in")}>
                 Entrada

@@ -10,7 +10,8 @@ import styles from "./rate-chip.module.css";
 export function RateChip() {
   const { info, openRate } = useShell();
   return (
-    <button type="button" className={styles.chip} onClick={openRate} aria-label="Actualizar tasa del día">
+    <button type="button" className={styles.chip} onClick={openRate} aria-label="Tasa del día">
+      {info.autoRate.enabled && <span className={styles.dot} aria-hidden />}
       <span className={styles.label}>Bs</span>
       <span className="num">{formatRate(info.rate)}</span>
     </button>

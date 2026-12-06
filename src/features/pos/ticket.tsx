@@ -74,10 +74,12 @@ export function TicketItems({
 export function TicketTotals({
   totals,
   discount,
+  canDiscount = true,
   onDiscount,
 }: {
   totals: CartTotals;
   discount: number;
+  canDiscount?: boolean;
   onDiscount: (value: number) => void;
 }) {
   const inputId = useId();
@@ -99,29 +101,31 @@ export function TicketTotals({
         <span>Subtotal</span>
         <span className="num">{formatUSD(totals.subtotal)}</span>
       </div>
-      <div className={styles.totalRow}>
-        <label htmlFor={inputId}>Descuento</label>
-        <span className={styles.discount}>
-          <span aria-hidden>$</span>
-          <input
-            id={inputId}
-            inputMode="decimal"
-            placeholder="0.00"
-            value={text}
-            disabled={totals.lines.length === 0}
-            onChange={(e) => {
-              const next = e.target.value;
-              setText(next);
-              if (!next.trim()) {
-                onDiscount(0);
-                return;
-              }
-              const v = parseNumber(next);
-              if (Number.isFinite(v)) onDiscount(v);
-            }}
-          />
-        </span>
-      </div>
+      {canDiscount && (
+        <div className={styles.totalRow}>
+          <label htmlFor={inputId}>Descuento</label>
+          <span className={styles.discount}>
+            <span aria-hidden>$</span>
+            <input
+              id={inputId}
+              inputMode="decimal"
+              placeholder="0.00"
+              value={text}
+              disabled={totals.lines.length === 0}
+              onChange={(e) => {
+                const next = e.target.value;
+                setText(next);
+                if (!next.trim()) {
+                  onDiscount(0);
+                  return;
+                }
+                const v = parseNumber(next);
+                if (Number.isFinite(v)) onDiscount(v);
+              }}
+            />
+          </span>
+        </div>
+      )}
       <div className={cx(styles.totalRow, styles.grandTotal)}>
         <span>Total</span>
         <span className={styles.grandValue}>

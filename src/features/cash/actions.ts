@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext } from "@/lib/context";
+import { hasPermission } from "@/lib/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const openSchema = z.object({
@@ -16,6 +17,7 @@ export async function openCashAction(input: z.infer<typeof openSchema>): Promise
   if (!parsed.success) return { error: parsed.error.errors[0]?.message };
 
   const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "cash.operate")) return { error: "No tienes permiso para operar caja." };
   if (ctx.openSession) return { error: "Ya hay una caja abierta en esta sucursal." };
 
   const supabase = await createServerSupabaseClient();
@@ -90,6 +92,7 @@ export async function closeCashAction(input: z.infer<typeof closeSchema>): Promi
   if (!parsed.success) return { error: parsed.error.errors[0]?.message };
 
   const ctx = await getAppContext();
+  if (!hasPermission(ctx.permissions, "cash.operate")) return { error: "No tienes permiso para cerrar caja." };
   if (!ctx.openSession) return { error: "No hay una caja abierta." };
 
   const supabase = await createServerSupabaseClient();

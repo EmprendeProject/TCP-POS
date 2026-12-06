@@ -6,6 +6,7 @@ import { LogOut, RefreshCw } from "lucide-react";
 import { signOutAction } from "@/features/auth/actions";
 import { cx } from "@/lib/cx";
 import { formatRate } from "@/lib/format";
+import { hasPermission } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { Sheet } from "@/components/ui/sheet";
@@ -26,6 +27,9 @@ export function MenuSheet({
   info: ShellInfo;
 }) {
   const [leaving, startLeaving] = useTransition();
+  const visibleNav = NAV_ITEMS.filter((item) => hasPermission(info.permissions, item.permission));
+  const canUpdateRate = hasPermission(info.permissions, "currency.update");
+  const canOperateCash = hasPermission(info.permissions, "cash.operate");
 
   return (
     <Sheet
@@ -33,10 +37,10 @@ export function MenuSheet({
       onClose={onClose}
       headerStart={<span className={styles.avatar}>{info.businessName.charAt(0).toUpperCase()}</span>}
       title={info.businessName}
-      description={info.userName}
+      description={`${info.userName} · ${info.roleName}`}
     >
       <nav className={styles.tiles} aria-label="Ir a">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {visibleNav.map(({ href, label, icon: Icon }) => {
           const active = isActivePath(pathname, href);
           return (
             <Link key={href} href={href} className={cx(styles.tile, active && styles.tileActive)} onClick={onClose}>
@@ -51,23 +55,27 @@ export function MenuSheet({
 
       <div className={styles.row}>
         <div>
-          <p className={styles.rowLabel}>Tasa del día</p>
+          <p className={styles.rowLabel}>
+            Tasa del día{info.autoRate.enabled ? ` · Auto ${info.autoRate.source.toUpperCase()}` : ""}
+          </p>
           <p className={cx(styles.rowValue, "num")}>Bs {formatRate(info.rate)}</p>
         </div>
         <Button variant="soft" size="sm" icon={<RefreshCw />} onClick={onOpenRate}>
-          Actualizar
+          {canUpdateRate ? "Actualizar" : "Ver"}
         </Button>
       </div>
 
-      <div className={styles.row}>
-        <div>
-          <p className={styles.rowLabel}>Caja</p>
-          <p className={styles.rowValue}>{info.cashOpen ? "Abierta" : "Cerrada"}</p>
+      {canOperateCash && (
+        <div className={styles.row}>
+          <div>
+            <p className={styles.rowLabel}>Caja</p>
+            <p className={styles.rowValue}>{info.cashOpen ? "Abierta" : "Cerrada"}</p>
+          </div>
+          <Pill tone={info.cashOpen ? "lime" : "neutral"} dot>
+            {info.cashOpen ? "En turno" : "Sin turno"}
+          </Pill>
         </div>
-        <Pill tone={info.cashOpen ? "lime" : "neutral"} dot>
-          {info.cashOpen ? "En turno" : "Sin turno"}
-        </Pill>
-      </div>
+      )}
 
       <div className={styles.account}>
         <p className={styles.email}>{info.email}</p>

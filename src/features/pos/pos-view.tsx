@@ -41,11 +41,15 @@ export function PosView({
   rate,
   cashOpen,
   businessId,
+  canDiscount = true,
+  canOperateCash = true,
 }: {
   data: PosData;
   rate: number;
   cashOpen: boolean;
   businessId: string;
+  canDiscount?: boolean;
+  canOperateCash?: boolean;
 }) {
   const toast = useToast();
   const { openRate } = useShell();
@@ -73,7 +77,7 @@ export function PosView({
       if (raw) {
         const saved = JSON.parse(raw) as Partial<Cart>;
         const lines = (saved.lines ?? []).filter((l) => productMap.has(l.productId) && l.qty > 0);
-        dispatch({ type: "load", cart: { lines, discount: lines.length ? Number(saved.discount) || 0 : 0 } });
+        dispatch({ type: "load", cart: { lines, discount: canDiscount && lines.length ? Number(saved.discount) || 0 : 0 } });
       }
     } catch {
       // almacenamiento no disponible: seguimos sin persistir
@@ -171,7 +175,7 @@ export function PosView({
       const res = await createSaleAction({
         idempotencyKey: key,
         channelId: data.channelId,
-        discountUsd: totals.discount,
+        discountUsd: canDiscount ? totals.discount : 0,
         items: totals.lines.map((l) => ({ productId: l.product.id, quantity: l.qty })),
         payments,
       });
@@ -198,10 +202,14 @@ export function PosView({
     >
       Cobrar <span className="num">{formatUSD(totals.total)}</span>
     </button>
-  ) : (
+  ) : canOperateCash ? (
     <Link href="/caja" className={cx(styles.barBtn, styles.barLime)}>
       Abrir caja
     </Link>
+  ) : (
+    <button type="button" className={cx(styles.barBtn, styles.barLime)} disabled>
+      Caja cerrada
+    </button>
   );
 
   return (
@@ -233,11 +241,17 @@ export function PosView({
             </span>
             <div className={styles.bannerText}>
               <p className={styles.bannerTitle}>La caja está cerrada</p>
-              <p className={styles.bannerSub}>Puedes armar el carrito, pero necesitas abrir la caja para cobrar.</p>
+              <p className={styles.bannerSub}>
+                {canOperateCash
+                  ? "Puedes armar el carrito, pero necesitas abrir la caja para cobrar."
+                  : "Puedes armar el carrito. Pide al cajero o gerente abrir la caja para cobrar."}
+              </p>
             </div>
-            <ButtonLink href="/caja" size="sm">
-              Abrir caja
-            </ButtonLink>
+            {canOperateCash && (
+              <ButtonLink href="/caja" size="sm">
+                Abrir caja
+              </ButtonLink>
+            )}
           </div>
         )}
 
@@ -321,7 +335,12 @@ export function PosView({
             canAdd={canAdd}
           />
         </div>
-        <TicketTotals totals={totals} discount={cart.discount} onDiscount={(value) => dispatch({ type: "discount", value })} />
+        <TicketTotals
+          totals={totals}
+          discount={canDiscount ? cart.discount : 0}
+          canDiscount={canDiscount}
+          onDiscount={(value) => dispatch({ type: "discount", value })}
+        />
         <ChargeBar
           secondary={
             <button type="button" className={cx(styles.barBtn, styles.barLight)} onClick={clearTicket} disabled={!hasItems}>
@@ -382,7 +401,12 @@ export function PosView({
           canAdd={canAdd}
         />
         {hasItems && (
-          <TicketTotals totals={totals} discount={cart.discount} onDiscount={(value) => dispatch({ type: "discount", value })} />
+          <TicketTotals
+          totals={totals}
+          discount={canDiscount ? cart.discount : 0}
+          canDiscount={canDiscount}
+          onDiscount={(value) => dispatch({ type: "discount", value })}
+        />
         )}
       </Sheet>
 
@@ -467,15 +491,17 @@ export function PosView({
               <small>Bs {formatRate(rate)} por dólar</small>
             </span>
           </button>
-          <Link href="/caja" className={styles.option} onClick={() => setOptionsOpen(false)}>
-            <span className={styles.optionIcon}>
-              <Wallet />
-            </span>
-            <span className={styles.optionText}>
-              Ir a caja
-              <small>{cashOpen ? "Caja abierta" : "Caja cerrada"}</small>
-            </span>
-          </Link>
+          {canOperateCash && (
+            <Link href="/caja" className={styles.option} onClick={() => setOptionsOpen(false)}>
+              <span className={styles.optionIcon}>
+                <Wallet />
+              </span>
+              <span className={styles.optionText}>
+                Ir a caja
+                <small>{cashOpen ? "Caja abierta" : "Caja cerrada"}</small>
+              </span>
+            </Link>
+          )}
           <button
             type="button"
             className={cx(styles.option, styles.optionDanger)}

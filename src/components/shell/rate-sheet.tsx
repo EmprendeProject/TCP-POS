@@ -2,8 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { ArrowLeftRight, Check, Coins, Landmark, RefreshCw } from "lucide-react";
-import { fetchLiveRatesAction, updateRateAction, type RatePreset } from "@/features/settings/actions";
-import type { LiveRates } from "@/features/settings/rates";
+import {
+  fetchLiveRatesAction,
+  updateAutoRateConfigAction,
+  updateRateAction,
+  type RatePreset,
+} from "@/features/settings/actions";
+import {
+  AUTO_RATE_INTERVALS,
+  type AutoRateConfig,
+  type AutoRateInterval,
+  type AutoRateSource,
+  type LiveRates,
+} from "@/features/settings/rates";
 import { cx } from "@/lib/cx";
 import { formatDay, formatRate, formatTime, round2 } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -31,16 +42,24 @@ function isSameRate(a: number, b: number): boolean {
   return a > 0 && b > 0 && Math.abs(a - b) < 0.005;
 }
 
+function formatInterval(minutes: AutoRateInterval): string {
+  return minutes === 60 ? "1 h" : `${minutes} min`;
+}
+
 export function RateSheet({
   open,
   onClose,
   rate,
   updatedAt,
+  autoRate,
+  canEdit,
 }: {
   open: boolean;
   onClose: () => void;
   rate: number;
   updatedAt: string | null;
+  autoRate: AutoRateConfig;
+  canEdit: boolean;
 }) {
   const toast = useToast();
   const [value, setValue] = useState("");
@@ -49,10 +68,14 @@ export function RateSheet({
   const [liveError, setLiveError] = useState<string>();
   const [loadingLive, setLoadingLive] = useState(false);
   const [savingPreset, setSavingPreset] = useState<RatePreset | null>(null);
+  const [autoDraft, setAutoDraft] = useState<AutoRateConfig>(autoRate);
+  const [savingAuto, setSavingAuto] = useState(false);
   const [, startSaving] = useTransition();
   const reqId = useRef(0);
   const latestRate = useRef(rate);
   latestRate.current = rate;
+  const latestAuto = useRef(autoRate);
+  latestAuto.current = autoRate;
 
   const loadLiveRates = useCallback(async () => {
     const id = ++reqId.current;
@@ -77,12 +100,15 @@ export function RateSheet({
       return;
     }
     setValue(latestRate.current > 0 ? formatRate(latestRate.current) : "");
+    setAutoDraft(latestAuto.current);
     setError(undefined);
     setSavingPreset(null);
+    setSavingAuto(false);
     void loadLiveRates();
   }, [open, loadLiveRates]);
 
   function commitRate(parsed: number, preset: RatePreset) {
+    if (!canEdit) return;
     setError(undefined);
     setSavingPreset(preset);
     startSaving(async () => {
@@ -105,6 +131,7 @@ export function RateSheet({
   }
 
   function saveManual() {
+    if (!canEdit) return;
     const parsed = parseNumber(value);
     if (!Number.isFinite(parsed) || parsed <= 0) {
       setError("Ingresa una tasa válida, por ejemplo 36,50");
@@ -114,11 +141,42 @@ export function RateSheet({
   }
 
   function applyQuick(preset: "bcv" | "usdt", nextRate: number) {
+    if (!canEdit) return;
     setValue(formatRate(nextRate));
     commitRate(nextRate, preset);
   }
 
-  const busy = savingPreset !== null;
+  function saveAutoConfig(next: AutoRateConfig) {
+    if (!canEdit) return;
+    const prev = autoDraft;
+    setAutoDraft(next);
+    setSavingAuto(true);
+    startSaving(async () => {
+      try {
+        const res = await updateAutoRateConfigAction(next);
+        if (res.error) {
+          setAutoDraft(prev);
+          toast.error(res.error);
+          return;
+        }
+        if (res.syncedRate) {
+          setValue(formatRate(res.syncedRate));
+          toast.success(`Auto-tasa activa (${next.source.toUpperCase()}): Bs ${formatRate(res.syncedRate)}`);
+        } else if (next.enabled) {
+          toast.success(`Actualización automática: ${next.source.toUpperCase()} cada ${formatInterval(next.intervalMinutes)}`);
+        } else {
+          toast.info("Actualización automática pausada.");
+        }
+      } catch {
+        setAutoDraft(prev);
+        toast.error("No se pudo guardar la configuración automática.");
+      } finally {
+        setSavingAuto(false);
+      }
+    });
+  }
+
+  const busy = savingPreset !== null || savingAuto;
   const bcvRate = live?.bcv?.rate ?? null;
   const usdtRate = live?.usdt?.rate ?? null;
   const bcvActive = bcvRate !== null && isSameRate(bcvRate, rate);
@@ -133,9 +191,11 @@ export function RateSheet({
       title="Tasa del día"
       description={updatedAt ? `Última actualización: ${formatDay(updatedAt)}, ${formatTime(updatedAt)}` : "Bolívares por cada dólar"}
       footer={
-        <Button block size="lg" loading={savingPreset === "manual"} disabled={busy} onClick={saveManual}>
-          Guardar tasa
-        </Button>
+        canEdit ? (
+          <Button block size="lg" loading={savingPreset === "manual"} disabled={busy} onClick={saveManual}>
+            Guardar tasa manual
+          </Button>
+        ) : undefined
       }
     >
       <div className={styles.liveHeader}>
@@ -161,7 +221,8 @@ export function RateSheet({
           loading={loadingLive && bcvRate === null}
           saving={savingPreset === "bcv"}
           active={bcvActive}
-          disabled={busy || bcvRate === null}
+          canEdit={canEdit}
+          disabled={!canEdit || busy || bcvRate === null}
           onSelect={() => bcvRate !== null && applyQuick("bcv", bcvRate)}
         />
         <RateQuickCard
@@ -172,7 +233,8 @@ export function RateSheet({
           loading={loadingLive && usdtRate === null}
           saving={savingPreset === "usdt"}
           active={usdtActive}
-          disabled={busy || usdtRate === null}
+          canEdit={canEdit}
+          disabled={!canEdit || busy || usdtRate === null}
           onSelect={() => usdtRate !== null && applyQuick("usdt", usdtRate)}
         />
       </div>
@@ -205,22 +267,102 @@ export function RateSheet({
         </div>
       )}
 
-      <div className={styles.divider}>O ingresa una tasa manual</div>
+      <div className={styles.autoBox}>
+        <div className={styles.autoTop}>
+          <div className={styles.autoInfo}>
+            <span className={styles.autoTitle}>
+              {autoDraft.enabled && <span className={styles.autoDot} aria-hidden />}
+              Actualización automática
+            </span>
+            <span className={styles.autoSub}>
+              {autoDraft.enabled
+                ? `Sigue ${autoDraft.source === "bcv" ? "Dólar BCV" : "USDT P2P"} cada ${formatInterval(autoDraft.intervalMinutes)}`
+                : "Pausada · la tasa solo cambia cuando la guardes"}
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoDraft.enabled}
+            aria-label="Activar actualización automática de tasa"
+            className={cx(styles.switch, autoDraft.enabled && styles.switchOn)}
+            disabled={!canEdit || busy}
+            onClick={() => saveAutoConfig({ ...autoDraft, enabled: !autoDraft.enabled })}
+          >
+            <span className={styles.switchThumb} />
+          </button>
+        </div>
 
-      <NumberField
-        label="1 USD equivale a"
-        prefix="Bs"
-        inputSize="lg"
-        value={value}
-        disabled={busy}
-        onChange={(e) => {
-          setValue(e.target.value);
-          setError(undefined);
-        }}
-        onKeyDown={(e) => e.key === "Enter" && !busy && saveManual()}
-        error={error}
-        hint="Se usa para mostrar precios en bolívares y registrar cobros en Bs."
-      />
+        {autoDraft.enabled && canEdit && (
+          <div className={styles.autoControls}>
+            <div className={styles.autoRow}>
+              <span className={styles.autoRowLabel}>Seguir</span>
+              <div className={styles.segGroup} role="radiogroup" aria-label="Fuente automática">
+                {(
+                  [
+                    { value: "bcv", label: "BCV oficial" },
+                    { value: "usdt", label: "USDT P2P" },
+                  ] as Array<{ value: AutoRateSource; label: string }>
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={autoDraft.source === opt.value}
+                    className={cx(styles.segBtn, autoDraft.source === opt.value && styles.segBtnActive)}
+                    disabled={busy}
+                    onClick={() => saveAutoConfig({ ...autoDraft, source: opt.value })}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className={styles.autoRow}>
+              <span className={styles.autoRowLabel}>Cada</span>
+              <div className={styles.segGroup} role="radiogroup" aria-label="Intervalo de actualización">
+                {AUTO_RATE_INTERVALS.map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    role="radio"
+                    aria-checked={autoDraft.intervalMinutes === mins}
+                    className={cx(styles.segBtn, autoDraft.intervalMinutes === mins && styles.segBtnActive)}
+                    disabled={busy}
+                    onClick={() => saveAutoConfig({ ...autoDraft, intervalMinutes: mins })}
+                  >
+                    {formatInterval(mins)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {canEdit ? (
+        <>
+          <div className={styles.divider}>O ingresa una tasa manual</div>
+
+          <NumberField
+            label="1 USD equivale a"
+            prefix="Bs"
+            inputSize="lg"
+            value={value}
+            disabled={busy}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError(undefined);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && !busy && saveManual()}
+            error={error}
+            hint="Al guardar una tasa manual se pausa la actualización automática."
+          />
+        </>
+      ) : (
+        <p className={styles.readonlyNote}>Solo administradores o gerentes pueden modificar la tasa del día.</p>
+      )}
     </Sheet>
   );
 }
@@ -233,6 +375,7 @@ function RateQuickCard({
   loading,
   saving,
   active,
+  canEdit,
   disabled,
   onSelect,
 }: {
@@ -243,6 +386,7 @@ function RateQuickCard({
   loading: boolean;
   saving: boolean;
   active: boolean;
+  canEdit: boolean;
   disabled: boolean;
   onSelect: () => void;
 }) {
@@ -274,7 +418,9 @@ function RateQuickCard({
         ) : rate !== null ? (
           <>
             <span className={cx(styles.cardRate, "num")}>Bs {formatRate(rate)}</span>
-            <span className={styles.cardHint}>{active ? "Tasa aplicada" : "Tocar para aplicar"}</span>
+            <span className={styles.cardHint}>
+              {active ? "Tasa aplicada" : canEdit ? "Tocar para aplicar" : "Solo consulta"}
+            </span>
           </>
         ) : (
           <span className={styles.cardEmpty}>No disponible</span>

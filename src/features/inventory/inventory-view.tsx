@@ -23,7 +23,15 @@ import styles from "./inventory.module.css";
 
 type Filter = "all" | "low" | "out";
 
-export function InventoryView({ data }: { data: InventoryData }) {
+export function InventoryView({
+  data,
+  canManageProducts = true,
+  canAdjustStock = true,
+}: {
+  data: InventoryData;
+  canManageProducts?: boolean;
+  canAdjustStock?: boolean;
+}) {
   const toast = useToast();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -71,14 +79,18 @@ export function InventoryView({ data }: { data: InventoryData }) {
       <PageHeader
         title="Inventario"
         right={
-          <IconButton label="Nuevo producto" variant="lime" onClick={openNew}>
-            <Plus />
-          </IconButton>
+          canManageProducts ? (
+            <IconButton label="Nuevo producto" variant="lime" onClick={openNew}>
+              <Plus />
+            </IconButton>
+          ) : undefined
         }
         actions={
-          <Button icon={<Plus />} onClick={openNew}>
-            Nuevo producto
-          </Button>
+          canManageProducts ? (
+            <Button icon={<Plus />} onClick={openNew}>
+              Nuevo producto
+            </Button>
+          ) : undefined
         }
       />
 
@@ -97,13 +109,15 @@ export function InventoryView({ data }: { data: InventoryData }) {
           <p className={styles.statLabel}>Por reponer</p>
           <p className={cx(styles.statValue, "num")}>{stats.low + stats.out}</p>
         </div>
-        <div className={cx(styles.stat, styles.statWide)}>
-          <span className={styles.statIcon}>
-            <Wallet />
-          </span>
-          <p className={styles.statLabel}>Valor del inventario</p>
-          <p className={cx(styles.statValue, "num")}>{formatUSD(stats.value)}</p>
-        </div>
+        {canManageProducts && (
+          <div className={cx(styles.stat, styles.statWide)}>
+            <span className={styles.statIcon}>
+              <Wallet />
+            </span>
+            <p className={styles.statLabel}>Valor del inventario</p>
+            <p className={cx(styles.statValue, "num")}>{formatUSD(stats.value)}</p>
+          </div>
+        )}
       </div>
 
       <div className={styles.toolbar}>
@@ -124,11 +138,17 @@ export function InventoryView({ data }: { data: InventoryData }) {
         <EmptyState
           icon={<Package />}
           title="Tu inventario está vacío"
-          description="Agrega tu primer producto con su precio y el stock que tienes."
+          description={
+            canManageProducts
+              ? "Agrega tu primer producto con su precio y el stock que tienes."
+              : "Aún no hay productos cargados en esta sucursal."
+          }
           action={
-            <Button icon={<Plus />} onClick={openNew}>
-              Nuevo producto
-            </Button>
+            canManageProducts ? (
+              <Button icon={<Plus />} onClick={openNew}>
+                Nuevo producto
+              </Button>
+            ) : undefined
           }
         />
       ) : filtered.length === 0 ? (
@@ -203,7 +223,14 @@ export function InventoryView({ data }: { data: InventoryData }) {
         />
       </Sheet>
 
-      <ProductSheet product={selected} open={detailOpen && selected !== null} onClose={() => setDetailOpen(false)} categories={data.categories} />
+      <ProductSheet
+        product={selected}
+        open={detailOpen && selected !== null}
+        onClose={() => setDetailOpen(false)}
+        categories={data.categories}
+        canManageProducts={canManageProducts}
+        canAdjustStock={canAdjustStock}
+      />
     </>
   );
 }

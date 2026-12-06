@@ -9,8 +9,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         businessName: ctx.businessName,
         userName: ctx.fullName,
         email: ctx.email,
+        roleName: ctx.roleName,
+        permissions: ctx.permissions,
         rate: ctx.rate,
         rateUpdatedAt: ctx.rateUpdatedAt,
+        autoRate: ctx.autoRate,
         cashOpen: ctx.openSession !== null,
       }}
     >

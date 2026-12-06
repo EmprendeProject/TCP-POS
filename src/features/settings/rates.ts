@@ -4,6 +4,36 @@ const BCV_ENDPOINT = "https://ve.dolarapi.com/v1/dolares/oficial";
 const USDT_ENDPOINT = "https://criptoya.com/api/binancep2p/usdt/ves";
 const REQUEST_TIMEOUT_MS = 6000;
 
+export const AUTO_RATE_CONFIG_KEY = "exchange_rate_auto";
+export const AUTO_RATE_INTERVALS = [5, 15, 30, 60] as const;
+
+export type AutoRateSource = "bcv" | "usdt";
+export type AutoRateInterval = (typeof AUTO_RATE_INTERVALS)[number];
+
+export type AutoRateConfig = {
+  enabled: boolean;
+  source: AutoRateSource;
+  intervalMinutes: AutoRateInterval;
+};
+
+export const DEFAULT_AUTO_RATE_CONFIG: AutoRateConfig = {
+  enabled: true,
+  source: "bcv",
+  intervalMinutes: 5,
+};
+
+export function parseAutoRateConfig(raw: unknown): AutoRateConfig {
+  if (!raw || typeof raw !== "object") return DEFAULT_AUTO_RATE_CONFIG;
+  const obj = raw as Record<string, unknown>;
+  const enabled = typeof obj.enabled === "boolean" ? obj.enabled : DEFAULT_AUTO_RATE_CONFIG.enabled;
+  const source: AutoRateSource = obj.source === "usdt" ? "usdt" : "bcv";
+  const intervalNum = Number(obj.intervalMinutes);
+  const intervalMinutes = (AUTO_RATE_INTERVALS.includes(intervalNum as AutoRateInterval)
+    ? intervalNum
+    : DEFAULT_AUTO_RATE_CONFIG.intervalMinutes) as AutoRateInterval;
+  return { enabled, source, intervalMinutes };
+}
+
 export type LiveRateQuote = {
   rate: number;
   updatedAt: string | null;
