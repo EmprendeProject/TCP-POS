@@ -41,14 +41,21 @@ export function useShell(): ShellApi {
   return ctx;
 }
 
-export type NavItem = { href: string; label: string; icon: LucideIcon; permission: PermissionCode };
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  permission: PermissionCode;
+  /** Si es false, se muestra en escritorio y en el menú administrativo, sin ocupar el dock móvil. */
+  inMobileDock?: boolean;
+};
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Inicio", icon: House, permission: "dashboard.view" },
   { href: "/vender", label: "Vender", icon: ShoppingBag, permission: "pos.sell" },
   { href: "/caja", label: "Caja", icon: Wallet, permission: "cash.operate" },
   { href: "/inventario", label: "Inventario", icon: Package, permission: "inventory.view" },
-  { href: "/equipo", label: "Equipo", icon: Users, permission: "employees.manage" },
+  { href: "/equipo", label: "Equipo", icon: Users, permission: "employees.manage", inMobileDock: false },
 ];
 
 export function isActivePath(pathname: string, href: string): boolean {

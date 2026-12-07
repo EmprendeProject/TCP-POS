@@ -31,6 +31,11 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
     [info.permissions]
   );
 
+  const mobileDockNav = useMemo(
+    () => visibleNav.filter((item) => item.inMobileDock !== false),
+    [visibleNav]
+  );
+
   const canUpdateRate = hasPermission(info.permissions, "currency.update");
   const homeHref = visibleNav[0]?.href ?? "/";
 
@@ -164,9 +169,9 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
 
       <main className={cx(styles.main, isPos && styles.mainPos)}>{children}</main>
 
-      {!isPos && visibleNav.length > 1 && (
+      {!isPos && mobileDockNav.length > 1 && (
         <nav className={styles.dock} aria-label="Principal">
-          {visibleNav.map(({ href, label, icon: Icon }) => {
+          {mobileDockNav.map(({ href, label, icon: Icon }) => {
             const active = isActivePath(pathname, href);
             return (
               <Link

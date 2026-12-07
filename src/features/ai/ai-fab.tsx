@@ -121,8 +121,9 @@ export function AdminAiFab({ businessName, configured }: { businessName: string;
         onClick={() => setOpen(true)}
         aria-label="Abrir asistente TCP AI"
       >
-        <span className={styles.fabIcon}>
-          <Sparkles aria-hidden />
+        <span className={styles.fabMascot}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/perrito-ia.webp" alt="" width={46} height={46} decoding="async" />
         </span>
         <span>TCP AI</span>
       </button>
@@ -132,8 +133,9 @@ export function AdminAiFab({ businessName, configured }: { businessName: string;
         onClose={() => setOpen(false)}
         size="lg"
         headerStart={
-          <span className={styles.sheetBadge}>
-            <Sparkles aria-hidden />
+          <span className={styles.sheetMascot}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assets/perrito-ia.webp" alt="" width={48} height={48} decoding="async" />
           </span>
         }
         title="TCP AI"

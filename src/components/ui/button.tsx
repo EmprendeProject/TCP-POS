@@ -56,10 +56,11 @@ export function ButtonLink({
   icon,
   iconRight,
   className,
+  onClick,
   children,
-}: CommonProps & { href: string }) {
+}: CommonProps & { href: string; onClick?: () => void }) {
   return (
-    <Link href={href} className={classes({ variant, size, block, className })}>
+    <Link href={href} className={classes({ variant, size, block, className })} onClick={onClick}>
       {icon}
       {children}
       {iconRight}

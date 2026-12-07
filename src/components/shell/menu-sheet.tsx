@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { LogOut, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { LogOut, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
 import { signOutAction } from "@/features/auth/actions";
 import { cx } from "@/lib/cx";
 import { formatRate } from "@/lib/format";
 import { hasPermission } from "@/lib/permissions";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { Sheet } from "@/components/ui/sheet";
 import { NAV_ITEMS, isActivePath, type ShellInfo } from "./shell-context";
@@ -29,9 +29,13 @@ export function MenuSheet({
   info: ShellInfo;
 }) {
   const [leaving, startLeaving] = useTransition();
-  const visibleNav = NAV_ITEMS.filter((item) => hasPermission(info.permissions, item.permission));
+  const primaryNav = NAV_ITEMS.filter(
+    (item) => item.inMobileDock !== false && hasPermission(info.permissions, item.permission)
+  );
   const canUpdateRate = hasPermission(info.permissions, "currency.update");
   const canOperateCash = hasPermission(info.permissions, "cash.operate");
+  const canManageTeam = hasPermission(info.permissions, "employees.manage");
+  const onTeamPage = isActivePath(pathname, "/equipo");
 
   return (
     <Sheet
@@ -51,7 +55,7 @@ export function MenuSheet({
       description={`${info.userName} · ${info.roleName}`}
     >
       <nav className={styles.tiles} aria-label="Ir a">
-        {visibleNav.map(({ href, label, icon: Icon }) => {
+        {primaryNav.map(({ href, label, icon: Icon }) => {
           const active = isActivePath(pathname, href);
           return (
             <Link key={href} href={href} className={cx(styles.tile, active && styles.tileActive)} onClick={onClose}>
@@ -85,6 +89,24 @@ export function MenuSheet({
           <Pill tone={info.cashOpen ? "lime" : "neutral"} dot>
             {info.cashOpen ? "En turno" : "Sin turno"}
           </Pill>
+        </div>
+      )}
+
+      {canManageTeam && (
+        <div className={styles.row}>
+          <div>
+            <p className={styles.rowLabel}>Equipo y roles</p>
+            <p className={styles.rowValue}>Empleados y accesos</p>
+          </div>
+          <ButtonLink
+            href="/equipo"
+            variant={onTeamPage ? "dark" : "soft"}
+            size="sm"
+            icon={<Users />}
+            onClick={onClose}
+          >
+            {onTeamPage ? "Abierto" : "Gestionar"}
+          </ButtonLink>
         </div>
       )}
 
