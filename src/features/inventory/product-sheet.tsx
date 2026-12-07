@@ -176,16 +176,35 @@ export function ProductSheet({
   const footer =
     mode === "detail" ? (
       canManageProducts ? (
-        <Button variant="outline" block size="lg" icon={<Pencil />} onClick={() => go("edit")}>
+        <Button
+          key="open-edit"
+          type="button"
+          variant="outline"
+          block
+          size="lg"
+          icon={<Pencil />}
+          onClick={(e) => {
+            e.preventDefault();
+            go("edit");
+          }}
+        >
           Editar producto
         </Button>
       ) : undefined
     ) : mode === "edit" ? (
-      <Button type="submit" form={formId} block size="lg" loading={pending}>
+      <Button key="submit-edit" type="submit" form={formId} block size="lg" loading={pending}>
         Guardar cambios
       </Button>
     ) : (
-      <Button variant={mode === "out" ? "dark" : "lime"} block size="lg" loading={pending} onClick={submitMove}>
+      <Button
+        key={`submit-${mode}`}
+        type="button"
+        variant={mode === "out" ? "dark" : "lime"}
+        block
+        size="lg"
+        loading={pending}
+        onClick={submitMove}
+      >
         {mode === "in" ? "Registrar entrada" : mode === "out" ? "Registrar salida" : "Guardar conteo"}
       </Button>
     );
