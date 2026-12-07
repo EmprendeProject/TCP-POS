@@ -69,6 +69,7 @@ type ProductRow = {
   manual_cost_usd: number;
   calculated_cost_usd: number;
   min_stock: number;
+  product_type: string;
   track_inventory: boolean;
   has_recipe: boolean;
   categories: { name: string } | null;
@@ -104,7 +105,7 @@ export async function buildBusinessAiSnapshot(ctx: AppContext): Promise<Business
       .gte("paid_at", weekStart.toISOString()),
     supabase
       .from("products")
-      .select("id, name, sale_price_usd, manual_cost_usd, calculated_cost_usd, min_stock, track_inventory, has_recipe, categories(name)")
+      .select("id, name, sale_price_usd, manual_cost_usd, calculated_cost_usd, min_stock, product_type, track_inventory, has_recipe, categories(name)")
       .eq("business_id", ctx.businessId)
       .eq("is_active", true)
       .neq("product_type", "addon"),
@@ -213,7 +214,7 @@ export async function buildBusinessAiSnapshot(ctx: AppContext): Promise<Business
   const lowStock: BusinessAiSnapshot["inventory"]["lowStock"] = [];
 
   for (const p of products) {
-    if (!p.track_inventory || p.has_recipe) continue;
+    if (p.product_type === "combo" || !p.track_inventory || p.has_recipe) continue;
     const qty = stockById.get(p.id) ?? 0;
     const costUsd = Number(p.calculated_cost_usd) || Number(p.manual_cost_usd) || 0;
     const priceUsd = Number(p.sale_price_usd);

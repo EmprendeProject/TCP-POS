@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Boxes, Package, Plus, Search, TriangleAlert, Upload, Wallet } from "lucide-react";
+import { Boxes, Layers, Package, Plus, Search, TriangleAlert, Upload, Wallet } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { formatQty, formatUSD } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import type { InventoryData } from "./queries";
 import { stockState, stockStatus } from "./status";
 import styles from "./inventory.module.css";
 
-type Filter = "all" | "low" | "out";
+type Filter = "all" | "combos" | "low" | "out";
 
 export function InventoryView({
   data,
@@ -37,6 +37,7 @@ export function InventoryView({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [newOpen, setNewOpen] = useState(false);
+  const [newType, setNewType] = useState<"simple" | "combo">("simple");
   const [bulkOpen, setBulkOpen] = useState(false);
   const [newError, setNewError] = useState<string>();
   const [formKey, setFormKey] = useState(0);
@@ -44,34 +45,51 @@ export function InventoryView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
+  const simpleComponents = useMemo(
+    () => data.products.filter((p) => p.productType !== "combo"),
+    [data.products]
+  );
+
   const stats = useMemo(() => {
+    let combos = 0;
     let low = 0;
     let out = 0;
     let value = 0;
     for (const p of data.products) {
+      if (p.productType === "combo") {
+        combos++;
+        continue;
+      }
       const state = stockState(p);
       if (state === "low") low++;
       if (state === "out") out++;
       if (p.stock !== null && p.stock > 0) value += p.stock * p.cost;
     }
-    return { low, out, value };
+    return { combos, low, out, value };
   }, [data.products]);
 
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
     return data.products.filter((p) => {
       const state = stockState(p);
-      if (filter === "low" && state !== "low") return false;
-      if (filter === "out" && state !== "out") return false;
+      if (filter === "combos" && p.productType !== "combo") return false;
+      if (filter === "low" && (p.productType === "combo" || state !== "low")) return false;
+      if (filter === "out" && (p.productType === "combo" || state !== "out")) return false;
       if (!q) return true;
-      return normalize(p.name).includes(q) || normalize(p.sku ?? "").includes(q) || normalize(p.categoryName ?? "").includes(q);
+      return (
+        normalize(p.name).includes(q) ||
+        normalize(p.sku ?? "").includes(q) ||
+        normalize(p.categoryName ?? "").includes(q) ||
+        p.comboItems.some((c) => normalize(c.name).includes(q))
+      );
     });
   }, [data.products, query, filter]);
 
   const selected = data.products.find((p) => p.id === selectedId) ?? null;
 
-  function openNew() {
+  function openNew(defaultType: "simple" | "combo" = "simple") {
     setNewError(undefined);
+    setNewType(defaultType);
     setFormKey((k) => k + 1);
     setNewOpen(true);
   }
@@ -86,7 +104,7 @@ export function InventoryView({
               <IconButton label="Importar inventario masivo" onClick={() => setBulkOpen(true)}>
                 <Upload />
               </IconButton>
-              <IconButton label="Nuevo producto" variant="lime" onClick={openNew}>
+              <IconButton label="Nuevo producto o combo" variant="lime" onClick={() => openNew("simple")}>
                 <Plus />
               </IconButton>
             </div>
@@ -98,7 +116,10 @@ export function InventoryView({
               <Button variant="outline" icon={<Upload />} onClick={() => setBulkOpen(true)}>
                 Importar masivo
               </Button>
-              <Button icon={<Plus />} onClick={openNew}>
+              <Button variant="outline" icon={<Layers />} onClick={() => openNew("combo")}>
+                Nuevo combo
+              </Button>
+              <Button icon={<Plus />} onClick={() => openNew("simple")}>
                 Nuevo producto
               </Button>
             </>
@@ -140,6 +161,7 @@ export function InventoryView({
           onChange={setFilter}
           options={[
             { value: "all", label: "Todos", count: data.products.length },
+            { value: "combos", label: "Combos", count: stats.combos },
             { value: "low", label: "Stock bajo", count: stats.low },
             { value: "out", label: "Agotados", count: stats.out },
           ]}
@@ -158,7 +180,7 @@ export function InventoryView({
           action={
             canManageProducts ? (
               <div className={styles.emptyActions}>
-                <Button icon={<Plus />} onClick={openNew}>
+                <Button icon={<Plus />} onClick={() => openNew("simple")}>
                   Nuevo producto
                 </Button>
                 <Button variant="outline" icon={<Upload />} onClick={() => setBulkOpen(true)}>
@@ -169,11 +191,27 @@ export function InventoryView({
           }
         />
       ) : filtered.length === 0 ? (
-        <EmptyState icon={<Search />} title="Sin resultados" description="Prueba con otro nombre o cambia el filtro." />
+        filter === "combos" && !query.trim() ? (
+          <EmptyState
+            icon={<Layers />}
+            title="Aún no tienes combos"
+            description="Arma un combo con los productos que ya vendes para que al venderlo se descuenten automáticamente del inventario."
+            action={
+              canManageProducts ? (
+                <Button icon={<Plus />} onClick={() => openNew("combo")}>
+                  Crear combo
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <EmptyState icon={<Search />} title="Sin resultados" description="Prueba con otro nombre o cambia el filtro." />
+        )
       ) : (
         <ul className={styles.list}>
           {filtered.map((p) => {
             const status = stockStatus(p);
+            const isCombo = p.productType === "combo";
             return (
               <li key={p.id}>
                 <button
@@ -188,14 +226,17 @@ export function InventoryView({
                   <div className={styles.rowMain}>
                     <p className={styles.rowName}>{p.name}</p>
                     <p className={styles.rowMeta}>
-                      {p.categoryName ?? "Sin categoría"} · <span className="num">{formatUSD(p.price)}</span>
+                      {isCombo
+                        ? `Combo · ${p.comboItems.length} ${p.comboItems.length === 1 ? "producto" : "productos"}`
+                        : (p.categoryName ?? "Sin categoría")}{" "}
+                      · <span className="num">{formatUSD(p.price)}</span>
                     </p>
                   </div>
                   <div className={styles.rowStock}>
                     {p.stock !== null && (
                       <span className={cx(styles.rowQty, "num")}>
                         {formatQty(p.stock)}
-                        <small>uds</small>
+                        <small>{isCombo ? "disp." : "uds"}</small>
                       </span>
                     )}
                     <Pill tone={status.tone}>{status.label}</Pill>
@@ -211,20 +252,27 @@ export function InventoryView({
         open={newOpen}
         onClose={() => setNewOpen(false)}
         dismissible={!creating}
-        title="Nuevo producto"
-        description="Precio, costo y el stock con el que empiezas."
+        title={newType === "combo" ? "Nuevo combo" : "Nuevo producto"}
+        description={
+          newType === "combo"
+            ? "Agrupa productos individuales que se descontarán automáticamente al vender."
+            : "Precio, costo y el stock con el que empiezas."
+        }
         footer={
           <Button type="submit" form="new-product" block size="lg" icon={<Plus />} loading={creating}>
-            Crear producto
+            {newType === "combo" ? "Crear combo" : "Crear producto"}
           </Button>
         }
       >
         <ProductForm
           key={formKey}
           formId="new-product"
+          initial={{ productType: newType }}
           categories={data.categories}
+          availableComponents={simpleComponents}
           showInitialStock
           error={newError}
+          onTypeChange={setNewType}
           onSubmit={(values) => {
             setNewError(undefined);
             startCreating(async () => {
@@ -233,7 +281,11 @@ export function InventoryView({
                 setNewError(res.error);
                 return;
               }
-              toast.success(`“${values.name}” agregado al inventario.`);
+              toast.success(
+                values.productType === "combo"
+                  ? `Combo “${values.name}” creado.`
+                  : `“${values.name}” agregado al inventario.`
+              );
               setNewOpen(false);
             });
           }}
@@ -242,8 +294,10 @@ export function InventoryView({
 
       <ProductSheet
         product={selected}
+        allProducts={data.products}
         open={detailOpen && selected !== null}
         onClose={() => setDetailOpen(false)}
+        onSelectProduct={(id) => setSelectedId(id)}
         categories={data.categories}
         canManageProducts={canManageProducts}
         canAdjustStock={canAdjustStock}

@@ -54,6 +54,7 @@ type StockRow = {
     name: string;
     image_url: string | null;
     min_stock: number;
+    product_type: string;
     track_inventory: boolean;
     has_recipe: boolean;
   } | null;
@@ -89,7 +90,7 @@ export async function getHomeData(ctx: AppContext): Promise<HomeData> {
     ctx.warehouseId
       ? supabase
           .from("inventories")
-          .select("quantity_on_hand, products!inner(id, name, image_url, min_stock, track_inventory, has_recipe)")
+          .select("quantity_on_hand, products!inner(id, name, image_url, min_stock, product_type, track_inventory, has_recipe)")
           .eq("warehouse_id", ctx.warehouseId)
           .eq("item_type", "product")
           .eq("products.is_active", true)
@@ -141,7 +142,7 @@ export async function getHomeData(ctx: AppContext): Promise<HomeData> {
   }));
 
   const lowStock: LowStockItem[] = ((stockRes.data ?? []) as unknown as StockRow[])
-    .filter((r) => r.products && r.products.track_inventory && !r.products.has_recipe)
+    .filter((r) => r.products && r.products.product_type !== "combo" && r.products.track_inventory && !r.products.has_recipe)
     .map((r) => ({
       id: r.products!.id,
       name: r.products!.name,

@@ -27,7 +27,16 @@ import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/shell/page-header";
 import { useShell } from "@/components/shell/shell-context";
 import { createSaleAction } from "./actions";
-import { EMPTY_CART, cartReducer, computeTotals, normalize, type Cart } from "./cart";
+import {
+  EMPTY_CART,
+  cartReducer,
+  computeRemainingStock,
+  computeReservedByProductId,
+  computeTotals,
+  findStockBlocker,
+  normalize,
+  type Cart,
+} from "./cart";
 import { CheckoutSheet, type AppliedPayment, type Change } from "./checkout-sheet";
 import type { PosData } from "./queries";
 import type { ReceiptTicket } from "./receipt";
@@ -110,27 +119,37 @@ export function PosView({
 
   const totals = useMemo(() => computeTotals(cart, productMap, rate), [cart, productMap, rate]);
   const qtyById = useMemo(() => new Map(cart.lines.map((l) => [l.productId, l.qty])), [cart.lines]);
+  const reservedById = useMemo(() => computeReservedByProductId(cart.lines, productMap), [cart.lines, productMap]);
 
   const canAdd = useCallback(
     (id: string) => {
       const p = productMap.get(id);
       if (!p) return false;
-      return p.stock === null || (qtyById.get(id) ?? 0) < p.stock;
+      return findStockBlocker(p, reservedById) === null;
     },
-    [productMap, qtyById]
+    [productMap, reservedById]
   );
 
   const add = useCallback(
     (id: string) => {
       const p = productMap.get(id);
       if (!p) return;
-      if (!canAdd(id)) {
-        toast.error(p.stock !== null && p.stock <= 0 ? `${p.name} está agotado` : `No hay más stock de ${p.name}`);
+      const blocker = findStockBlocker(p, reservedById);
+      if (blocker) {
+        if (p.isCombo) {
+          toast.error(
+            blocker.outOfStock
+              ? `Sin stock de ${blocker.name} para armar ${p.name}`
+              : `No alcanza stock de ${blocker.name} para agregar otro ${p.name}`
+          );
+        } else {
+          toast.error(blocker.outOfStock ? `${p.name} está agotado` : `No hay más stock de ${p.name}`);
+        }
         return;
       }
       dispatch({ type: "add", id });
     },
-    [productMap, canAdd, toast]
+    [productMap, reservedById, toast]
   );
 
   const filtered = useMemo(() => {
@@ -357,7 +376,7 @@ export function PosView({
             {filtered.map((p) => {
               const qty = qtyById.get(p.id) ?? 0;
               const out = p.stock !== null && p.stock <= 0;
-              const left = p.stock === null ? null : p.stock - qty;
+              const left = computeRemainingStock(p, reservedById);
               return (
                 <button
                   key={p.id}
@@ -367,11 +386,17 @@ export function PosView({
                   aria-label={`Agregar ${p.name} al carrito`}
                 >
                   <ProductThumb name={p.name} imageUrl={p.imageUrl} className={styles.productThumb} />
+                  {p.isCombo && <span className={styles.comboTag}>Combo</span>}
                   <span className={styles.productName}>{p.name}</span>
                   <span className={styles.productMeta}>
                     <span className={cx(styles.productPrice, "num")}>{formatUSD(p.price)}</span>
                     {left !== null && (
-                      <span className={cx(styles.productStock, out ? styles.stockOut : left <= 3 && styles.stockLow)}>
+                      <span
+                        className={cx(
+                          styles.productStock,
+                          out || left <= 0 ? styles.stockOut : left <= 3 && styles.stockLow
+                        )}
+                      >
                         {out ? "Agotado" : `${formatQty(left)} disp.`}
                       </span>
                     )}

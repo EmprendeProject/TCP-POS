@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ShoppingCart, Trash2 } from "lucide-react";
 import { cx } from "@/lib/cx";
-import { formatUSD, formatVES } from "@/lib/format";
+import { formatQty, formatUSD, formatVES } from "@/lib/format";
 import { EmptyState } from "@/components/ui/empty-state";
 import { parseNumber } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
@@ -49,6 +49,11 @@ export function TicketItems({
               <div className={styles.itemTitles}>
                 <p className={styles.itemName}>{product.name}</p>
                 <p className={styles.itemUnit}>{formatUSD(product.price)} c/u</p>
+                {product.isCombo && product.comboItems.length > 0 && (
+                  <p className={styles.itemCombo}>
+                    {product.comboItems.map((ci) => `${formatQty(ci.quantity)}× ${ci.name}`).join(" · ")}
+                  </p>
+                )}
               </div>
               <IconButton label={`Quitar ${product.name}`} variant="coral" size="sm" onClick={() => onRemove(product.id)}>
                 <Trash2 />

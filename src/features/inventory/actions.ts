@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { normalize } from "@/features/pos/cart";
 import { getAppContext } from "@/lib/context";
+import { round2 } from "@/lib/format";
 import { hasPermission } from "@/lib/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isValidImageUrl } from "@/lib/supabase/storage";
@@ -47,18 +48,110 @@ async function resolveCategory(supabase: Supabase, businessId: string, name?: st
   return created.id;
 }
 
+const comboItemSchema = z.object({
+  productId: z.string().uuid(),
+  quantity: z.number().positive("La cantidad del producto en el combo debe ser mayor a cero.").max(10_000),
+});
+
+export type ComboItemInput = z.infer<typeof comboItemSchema>;
+
 const productSchema = z.object({
   name: z.string().trim().min(2, "Ingresa el nombre del producto.").max(120),
   category: z.string().trim().max(60).optional(),
   sku: z.string().trim().max(60).optional(),
   imageUrl: z.string().trim().max(500_000).nullable().optional(),
+  productType: z.enum(["simple", "combo"]).default("simple"),
   price: z.number().min(0, "El precio no puede ser negativo."),
   cost: z.number().min(0, "El costo no puede ser negativo."),
   minStock: z.number().min(0, "El stock mínimo no puede ser negativo."),
+  comboItems: z.array(comboItemSchema).max(50).optional(),
 });
 
 export type ProductInput = z.infer<typeof productSchema>;
 type Result = { error?: string };
+
+/** Valida los componentes de un combo, consolida repetidos y calcula el costo real. */
+async function prepareComboItems(
+  supabase: Supabase,
+  businessId: string,
+  rawItems: ComboItemInput[] | undefined,
+  selfProductId?: string
+): Promise<{
+  error?: string;
+  items?: ComboItemInput[];
+  computedCost?: number;
+  untrackedIds?: string[];
+}> {
+  if (!rawItems || rawItems.length === 0) {
+    return { error: "Agrega al menos un producto que conforme el combo." };
+  }
+
+  // Consolidar componentes repetidos sumando sus cantidades.
+  const qtyById = new Map<string, number>();
+  for (const item of rawItems) {
+    if (selfProductId && item.productId === selfProductId) {
+      return { error: "Un combo no puede incluirse a sí mismo." };
+    }
+    const nextQty = Math.round(((qtyById.get(item.productId) ?? 0) + item.quantity) * 10000) / 10000;
+    qtyById.set(item.productId, nextQty);
+  }
+
+  const componentIds = [...qtyById.keys()];
+  const { data: rows, error } = await supabase
+    .from("products")
+    .select("id, name, product_type, has_recipe, track_inventory, calculated_cost_usd, manual_cost_usd")
+    .eq("business_id", businessId)
+    .eq("is_active", true)
+    .in("id", componentIds);
+  if (error) return { error: error.message };
+
+  const byId = new Map((rows ?? []).map((r) => [r.id, r]));
+  let totalCost = 0;
+  const untrackedIds: string[] = [];
+
+  for (const id of componentIds) {
+    const comp = byId.get(id);
+    if (!comp) return { error: "Uno de los productos del combo no existe o fue archivado." };
+    if (comp.product_type === "combo") {
+      return { error: `“${comp.name}” es un combo; solo puedes agregar productos individuales.` };
+    }
+    const unitCost = Number(comp.calculated_cost_usd) || Number(comp.manual_cost_usd) || 0;
+    totalCost += unitCost * (qtyById.get(id) ?? 0);
+    if (!comp.has_recipe && !comp.track_inventory) {
+      untrackedIds.push(comp.id);
+    }
+  }
+
+  return {
+    items: componentIds.map((productId) => ({ productId, quantity: qtyById.get(productId)! })),
+    computedCost: round2(totalCost),
+    untrackedIds,
+  };
+}
+
+/** Busca combos activos que usen un producto como componente. */
+async function findActiveParentCombos(
+  supabase: Supabase,
+  businessId: string,
+  componentProductId: string
+): Promise<string[]> {
+  const { data: refs } = await supabase
+    .from("combo_items")
+    .select("combo_product_id")
+    .eq("business_id", businessId)
+    .eq("item_type", "product")
+    .eq("component_product_id", componentProductId);
+  const comboIds = [...new Set((refs ?? []).map((r) => r.combo_product_id))];
+  if (comboIds.length === 0) return [];
+  const { data: combos } = await supabase
+    .from("products")
+    .select("name")
+    .eq("business_id", businessId)
+    .eq("is_active", true)
+    .eq("product_type", "combo")
+    .in("id", comboIds);
+  return (combos ?? []).map((c) => c.name);
+}
 
 export async function createProductAction(input: ProductInput & { initialStock: number }): Promise<Result & { id?: string }> {
   const parsed = productSchema.extend({ initialStock: z.number().min(0, "El stock inicial no puede ser negativo.") }).safeParse(input);
@@ -72,8 +165,17 @@ export async function createProductAction(input: ProductInput & { initialStock: 
   const cleanImage = d.imageUrl?.trim() || null;
   if (cleanImage && !isValidImageUrl(cleanImage)) return { error: "La foto del producto no es válida." };
 
+  const isCombo = d.productType === "combo";
+  let comboPrep: Awaited<ReturnType<typeof prepareComboItems>> | null = null;
+  if (isCombo) {
+    comboPrep = await prepareComboItems(supabase, ctx.businessId, d.comboItems);
+    if (comboPrep.error || !comboPrep.items) return { error: comboPrep.error ?? "Componentes inválidos." };
+  }
+
   try {
     const categoryId = await resolveCategory(supabase, ctx.businessId, d.category);
+    const effectiveCost = isCombo ? (comboPrep?.computedCost ?? 0) : d.cost;
+
     const { data: product, error } = await supabase
       .from("products")
       .insert({
@@ -82,13 +184,13 @@ export async function createProductAction(input: ProductInput & { initialStock: 
         name: d.name,
         sku: d.sku || null,
         image_url: cleanImage,
-        product_type: "simple",
+        product_type: isCombo ? "combo" : "simple",
         sale_price_usd: d.price,
-        manual_cost_usd: d.cost,
-        calculated_cost_usd: d.cost,
+        manual_cost_usd: effectiveCost,
+        calculated_cost_usd: effectiveCost,
         has_recipe: false,
-        track_inventory: true,
-        min_stock: d.minStock,
+        track_inventory: !isCombo,
+        min_stock: isCombo ? 0 : d.minStock,
         is_available: true,
         is_active: true,
       })
@@ -96,7 +198,33 @@ export async function createProductAction(input: ProductInput & { initialStock: 
       .single();
     if (error) return { error: error.message };
 
-    if (d.initialStock > 0) {
+    if (isCombo && comboPrep?.items) {
+      const { error: ciErr } = await supabase.from("combo_items").insert(
+        comboPrep.items.map((item) => ({
+          business_id: ctx.businessId,
+          combo_product_id: product.id,
+          item_type: "product",
+          component_product_id: item.productId,
+          ingredient_id: null,
+          quantity: item.quantity,
+          exclude_component_packaging: true,
+        }))
+      );
+      if (ciErr) {
+        await supabase.from("products").delete().eq("id", product.id);
+        return { error: `No se pudieron guardar los componentes del combo: ${ciErr.message}` };
+      }
+
+      if (comboPrep.untrackedIds && comboPrep.untrackedIds.length > 0) {
+        await supabase
+          .from("products")
+          .update({ track_inventory: true })
+          .eq("business_id", ctx.businessId)
+          .in("id", comboPrep.untrackedIds);
+      }
+
+      await supabase.rpc("recalculate_recipe_and_product_costs", { p_business_id: ctx.businessId });
+    } else if (d.initialStock > 0) {
       const { error: stockError } = await supabase.rpc("adjust_inventory_atomic", {
         p_business_id: ctx.businessId,
         p_branch_id: ctx.branchId,
@@ -144,13 +272,34 @@ export async function updateProductAction(input: ProductInput & { id: string }):
   try {
     const { data: current } = await supabase
       .from("products")
-      .select("has_recipe")
+      .select("product_type, has_recipe, track_inventory")
       .eq("id", d.id)
       .eq("business_id", ctx.businessId)
       .maybeSingle();
     if (!current) return { error: "Producto no encontrado." };
 
+    const isCombo = d.productType === "combo";
+    let comboPrep: Awaited<ReturnType<typeof prepareComboItems>> | null = null;
+
+    if (isCombo) {
+      if (current.has_recipe) {
+        return { error: "Un producto con receta propia no puede convertirse en combo desde aquí." };
+      }
+      if (current.product_type !== "combo") {
+        const parents = await findActiveParentCombos(supabase, ctx.businessId, d.id);
+        if (parents.length > 0) {
+          return {
+            error: `Este producto forma parte de ${parents.map((n) => `“${n}”`).join(", ")} y no puede convertirse en combo.`,
+          };
+        }
+      }
+      comboPrep = await prepareComboItems(supabase, ctx.businessId, d.comboItems, d.id);
+      if (comboPrep.error || !comboPrep.items) return { error: comboPrep.error ?? "Componentes inválidos." };
+    }
+
     const categoryId = await resolveCategory(supabase, ctx.businessId, d.category);
+    const effectiveCost = isCombo ? (comboPrep?.computedCost ?? 0) : d.cost;
+
     const { error } = await supabase
       .from("products")
       .update({
@@ -158,24 +307,83 @@ export async function updateProductAction(input: ProductInput & { id: string }):
         category_id: categoryId,
         sku: d.sku || null,
         ...(cleanImage !== undefined ? { image_url: cleanImage } : {}),
+        product_type: isCombo ? "combo" : current.product_type === "variant" ? "variant" : "simple",
+        track_inventory: isCombo ? false : !current.has_recipe,
         sale_price_usd: d.price,
-        min_stock: d.minStock,
+        min_stock: isCombo ? 0 : d.minStock,
         // El costo de productos con receta lo calcula la receta.
-        ...(current.has_recipe ? {} : { manual_cost_usd: d.cost, calculated_cost_usd: d.cost }),
+        ...(current.has_recipe && !isCombo ? {} : { manual_cost_usd: effectiveCost, calculated_cost_usd: effectiveCost }),
         updated_at: new Date().toISOString(),
       })
       .eq("id", d.id)
       .eq("business_id", ctx.businessId);
     if (error) return { error: error.message };
 
-    if (ctx.warehouseId) {
+    if (isCombo && comboPrep?.items) {
       await supabase
-        .from("inventories")
-        .update({ min_stock: d.minStock })
-        .eq("warehouse_id", ctx.warehouseId)
-        .eq("product_id", d.id);
+        .from("combo_items")
+        .delete()
+        .eq("business_id", ctx.businessId)
+        .eq("combo_product_id", d.id)
+        .eq("item_type", "product");
+
+      const { error: ciErr } = await supabase.from("combo_items").insert(
+        comboPrep.items.map((item) => ({
+          business_id: ctx.businessId,
+          combo_product_id: d.id,
+          item_type: "product",
+          component_product_id: item.productId,
+          ingredient_id: null,
+          quantity: item.quantity,
+          exclude_component_packaging: true,
+        }))
+      );
+      if (ciErr) return { error: `No se pudieron actualizar los componentes del combo: ${ciErr.message}` };
+
+      if (comboPrep.untrackedIds && comboPrep.untrackedIds.length > 0) {
+        await supabase
+          .from("products")
+          .update({ track_inventory: true })
+          .eq("business_id", ctx.businessId)
+          .in("id", comboPrep.untrackedIds);
+      }
+    } else {
+      if (current.product_type === "combo") {
+        await supabase
+          .from("combo_items")
+          .delete()
+          .eq("business_id", ctx.businessId)
+          .eq("combo_product_id", d.id);
+      }
+      if (ctx.warehouseId && !current.has_recipe) {
+        const { data: existingInv } = await supabase
+          .from("inventories")
+          .select("id")
+          .eq("warehouse_id", ctx.warehouseId)
+          .eq("product_id", d.id)
+          .maybeSingle();
+        if (existingInv) {
+          await supabase
+            .from("inventories")
+            .update({ min_stock: d.minStock })
+            .eq("warehouse_id", ctx.warehouseId)
+            .eq("product_id", d.id);
+        } else {
+          await supabase.from("inventories").insert({
+            business_id: ctx.businessId,
+            branch_id: ctx.branchId,
+            warehouse_id: ctx.warehouseId,
+            item_type: "product",
+            product_id: d.id,
+            quantity_on_hand: 0,
+            min_stock: d.minStock,
+            avg_unit_cost_usd: d.cost,
+          });
+        }
+      }
     }
 
+    await supabase.rpc("recalculate_recipe_and_product_costs", { p_business_id: ctx.businessId });
     revalidatePath("/", "layout");
     return {};
   } catch (err) {
@@ -187,6 +395,14 @@ export async function archiveProductAction(id: string): Promise<Result> {
   const ctx = await getAppContext();
   if (!hasPermission(ctx.permissions, "products.manage")) return { error: "No tienes permiso para archivar productos." };
   const supabase = await createServerSupabaseClient();
+
+  const parents = await findActiveParentCombos(supabase, ctx.businessId, id);
+  if (parents.length > 0) {
+    return {
+      error: `Este producto forma parte de ${parents.map((n) => `“${n}”`).join(", ")}. Quítalo del combo antes de archivarlo.`,
+    };
+  }
+
   const { error } = await supabase
     .from("products")
     .update({ is_active: false, updated_at: new Date().toISOString() })
@@ -221,11 +437,14 @@ export async function moveStockAction(input: z.infer<typeof moveSchema>): Promis
 
   const { data: product } = await supabase
     .from("products")
-    .select("id, has_recipe, track_inventory")
+    .select("id, product_type, has_recipe, track_inventory")
     .eq("id", d.productId)
     .eq("business_id", ctx.businessId)
     .maybeSingle();
   if (!product) return { error: "Producto no encontrado." };
+  if (product.product_type === "combo") {
+    return { error: "El stock de un combo se calcula desde sus productos. Ajusta el stock de cada producto." };
+  }
   if (product.has_recipe) return { error: "Este producto descuenta insumos por receta; su stock no se ajusta aquí." };
 
   if (d.kind === "out") {
@@ -265,6 +484,10 @@ export async function moveStockAction(input: z.infer<typeof moveSchema>): Promis
     p_notes: d.note || null,
   });
   if (error) return { error: error.message };
+
+  if (d.kind === "in" && d.unitCost && d.unitCost > 0) {
+    await supabase.rpc("recalculate_recipe_and_product_costs", { p_business_id: ctx.businessId });
+  }
 
   revalidatePath("/", "layout");
   return { balance: Number((data as { balance_after: number }).balance_after) };
@@ -409,16 +632,16 @@ export async function bulkImportProductsAction(
   const [{ data: existingProducts }, { data: existingCategories }] = await Promise.all([
     supabase
       .from("products")
-      .select("id, name, sku, has_recipe, track_inventory")
+      .select("id, name, sku, product_type, has_recipe, track_inventory")
       .eq("business_id", ctx.businessId)
       .eq("is_active", true),
     supabase.from("categories").select("id, slug").eq("business_id", ctx.businessId),
   ]);
 
-  const bySku = new Map<string, { id: string; has_recipe: boolean; track_inventory: boolean }>();
-  const byName = new Map<string, { id: string; has_recipe: boolean; track_inventory: boolean }>();
+  const bySku = new Map<string, { id: string; product_type: string; has_recipe: boolean; track_inventory: boolean }>();
+  const byName = new Map<string, { id: string; product_type: string; has_recipe: boolean; track_inventory: boolean }>();
   for (const p of existingProducts ?? []) {
-    const entry = { id: p.id, has_recipe: p.has_recipe, track_inventory: p.track_inventory };
+    const entry = { id: p.id, product_type: p.product_type, has_recipe: p.has_recipe, track_inventory: p.track_inventory };
     if (p.sku) bySku.set(p.sku.trim().toLowerCase(), entry);
     byName.set(normalize(p.name), entry);
   }
@@ -465,7 +688,7 @@ export async function bulkImportProductsAction(
   const toUpdate: Array<{
     row: RowItem;
     categoryId: string | null;
-    match: { id: string; has_recipe: boolean; track_inventory: boolean };
+    match: { id: string; product_type: string; has_recipe: boolean; track_inventory: boolean };
   }> = [];
 
   // Evitar duplicados dentro del mismo lote: la primera aparición crea, repetidas se omiten/actualizan.
@@ -587,17 +810,18 @@ export async function bulkImportProductsAction(
 
   // 4) Actualizar productos existentes en paralelo (pool de 6).
   await runPool(toUpdate, 6, async ({ row, categoryId, match }) => {
+    const isCombo = match.product_type === "combo";
     const updatePatch: Record<string, unknown> = {
       name: row.name,
       sale_price_usd: row.price,
-      min_stock: row.minStock,
+      ...(isCombo ? {} : { min_stock: row.minStock }),
       updated_at: new Date().toISOString(),
     };
     if (categoryId) updatePatch.category_id = categoryId;
     if (row.sku) updatePatch.sku = row.sku;
     if (row.notes !== undefined) updatePatch.description = row.notes || null;
     if (row.imageUrl && isValidImageUrl(row.imageUrl)) updatePatch.image_url = row.imageUrl;
-    if (!match.has_recipe) {
+    if (!match.has_recipe && !isCombo) {
       updatePatch.manual_cost_usd = row.cost;
       updatePatch.calculated_cost_usd = row.cost;
     }
@@ -612,13 +836,15 @@ export async function bulkImportProductsAction(
       return;
     }
 
-    await supabase
-      .from("inventories")
-      .update({ min_stock: row.minStock })
-      .eq("warehouse_id", warehouseId)
-      .eq("product_id", match.id);
+    if (!isCombo) {
+      await supabase
+        .from("inventories")
+        .update({ min_stock: row.minStock })
+        .eq("warehouse_id", warehouseId)
+        .eq("product_id", match.id);
+    }
 
-    if (!match.has_recipe && row.stock !== null && existingStockMode !== "ignore") {
+    if (!match.has_recipe && !isCombo && row.stock !== null && existingStockMode !== "ignore") {
       if (!match.track_inventory) {
         await supabase.from("products").update({ track_inventory: true }).eq("id", match.id);
       }
@@ -648,6 +874,9 @@ export async function bulkImportProductsAction(
   });
 
   if (finalize) {
+    if (summary.updated > 0) {
+      await supabase.rpc("recalculate_recipe_and_product_costs", { p_business_id: ctx.businessId });
+    }
     await supabase.from("audit_logs").insert({
       business_id: ctx.businessId,
       branch_id: ctx.branchId,

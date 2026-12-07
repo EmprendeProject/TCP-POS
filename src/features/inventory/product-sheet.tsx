@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   Archive,
   ArrowLeft,
+  ChevronRight,
   ClipboardCheck,
   History,
+  Layers,
   Minus,
   PackageMinus,
   PackagePlus,
@@ -68,15 +70,19 @@ const TITLES: Record<Exclude<Mode, "detail">, string> = {
 
 export function ProductSheet({
   product,
+  allProducts,
   open,
   onClose,
+  onSelectProduct,
   categories,
   canManageProducts = true,
   canAdjustStock = true,
 }: {
   product: InvProduct | null;
+  allProducts: InvProduct[];
   open: boolean;
   onClose: () => void;
+  onSelectProduct?: (id: string) => void;
   categories: Array<{ id: string; name: string }>;
   canManageProducts?: boolean;
   canAdjustStock?: boolean;
@@ -93,13 +99,19 @@ export function ProductSheet({
   const [reloadKey, setReloadKey] = useState(0);
 
   const productId = product?.id;
+  const isCombo = product?.productType === "combo";
+
+  const availableComponents = useMemo(
+    () => allProducts.filter((p) => p.productType !== "combo" && p.id !== productId),
+    [allProducts, productId]
+  );
 
   useEffect(() => {
     if (open) setMode("detail");
   }, [open, productId]);
 
   useEffect(() => {
-    if (!open || !productId) return;
+    if (!open || !productId || isCombo) return;
     let cancelled = false;
     setMovements(null);
     getMovementsAction(productId).then((res) => {
@@ -108,7 +120,7 @@ export function ProductSheet({
     return () => {
       cancelled = true;
     };
-  }, [open, productId, reloadKey]);
+  }, [open, productId, isCombo, reloadKey]);
 
   function go(next: Mode) {
     setQty("");
@@ -121,8 +133,23 @@ export function ProductSheet({
 
   if (!product) return null;
   const status = stockStatus(product);
-  const isRecipe = product.stock === null;
+  const isRecipe = !isCombo && product.stock === null;
   const formId = `product-edit-${product.id}`;
+
+  const limitingComponent = isCombo
+    ? product.comboItems.reduce<{ name: string; canMake: number } | null>((best, item) => {
+        if (item.stock === null || item.quantity <= 0) return best;
+        const canMake = Math.floor((Math.max(item.stock, 0) + 1e-9) / item.quantity);
+        if (!best || canMake < best.canMake) return { name: item.name, canMake };
+        return best;
+      }, null)
+    : null;
+
+  const cannotBeComboReason = product.hasRecipe
+    ? "Este producto tiene receta propia y no puede convertirse en combo."
+    : product.usedInCombos.length > 0
+      ? `Ya forma parte de ${product.usedInCombos.map((c) => `“${c.name}”`).join(", ")}.`
+      : undefined;
 
   const qtyN = parseNumber(qty);
   const countDiff = mode === "count" && Number.isFinite(qtyN) ? qtyN - (product.stock ?? 0) : null;
@@ -188,7 +215,7 @@ export function ProductSheet({
             go("edit");
           }}
         >
-          Editar producto
+          {isCombo ? "Editar combo" : "Editar producto"}
         </Button>
       ) : undefined
     ) : mode === "edit" ? (
@@ -223,16 +250,30 @@ export function ProductSheet({
           </IconButton>
         )
       }
-      title={mode === "detail" ? product.name : TITLES[mode]}
-      description={mode === "detail" ? (product.categoryName ?? "Sin categoría") : product.name}
+      title={mode === "detail" ? product.name : mode === "edit" && isCombo ? "Editar combo" : TITLES[mode]}
+      description={
+        mode === "detail"
+          ? isCombo
+            ? `Combo · ${product.categoryName ?? "Sin categoría"}`
+            : (product.categoryName ?? "Sin categoría")
+          : product.name
+      }
       footer={footer}
     >
       {mode === "detail" && (
         <>
           <div className={styles.stockHero}>
             <div>
-              <p className={styles.stockLabel}>En stock</p>
-              {isRecipe ? (
+              <p className={styles.stockLabel}>{isCombo ? "Disponibles para armar" : "En stock"}</p>
+              {isCombo ? (
+                product.stock !== null ? (
+                  <p className={cx(styles.stockValue, "num")}>
+                    {formatQty(product.stock)} <span>combos</span>
+                  </p>
+                ) : (
+                  <p className={styles.stockRecipe}>Sin control de stock</p>
+                )
+              ) : isRecipe ? (
                 <p className={styles.stockRecipe}>Se descuenta por receta</p>
               ) : (
                 <p className={cx(styles.stockValue, "num")}>
@@ -244,7 +285,10 @@ export function ProductSheet({
               <Pill tone={status.tone} size="md">
                 {status.label}
               </Pill>
-              {!isRecipe && product.minStock > 0 && <span>Mínimo {formatQty(product.minStock)}</span>}
+              {isCombo && limitingComponent && (
+                <span>Limitado por {limitingComponent.name}</span>
+              )}
+              {!isCombo && !isRecipe && product.minStock > 0 && <span>Mínimo {formatQty(product.minStock)}</span>}
             </div>
           </div>
 
@@ -256,7 +300,7 @@ export function ProductSheet({
             {canManageProducts && (
               <>
                 <div>
-                  <span>Costo</span>
+                  <span>{isCombo ? "Costo comp." : "Costo"}</span>
                   <strong className="num">{formatUSD(product.cost)}</strong>
                 </div>
                 <div>
@@ -269,53 +313,123 @@ export function ProductSheet({
             )}
           </div>
 
-          {!isRecipe && canAdjustStock && (
-            <div className={styles.moveActions}>
-              <Button icon={<PackagePlus />} onClick={() => go("in")}>
-                Entrada
-              </Button>
-              <Button variant="soft" icon={<PackageMinus />} onClick={() => go("out")}>
-                Salida
-              </Button>
-              <Button variant="soft" icon={<ClipboardCheck />} onClick={() => go("count")}>
-                Conteo
-              </Button>
-            </div>
-          )}
+          {isCombo ? (
+            <>
+              <p className={styles.comboDetailNote}>
+                Al vender este combo se descuenta automáticamente el stock de cada producto incluido.
+              </p>
 
-          <p className={styles.sectionLabel}>Movimientos recientes</p>
-          {movements === null ? (
-            <div className={styles.skeletonList} aria-label="Cargando movimientos">
-              <span />
-              <span />
-              <span />
-            </div>
-          ) : movements.length === 0 ? (
-            <EmptyState compact icon={<History />} title="Sin movimientos" description="Las entradas, salidas y ventas aparecerán aquí." />
+              <p className={styles.sectionLabel}>Productos incluidos ({product.comboItems.length})</p>
+              {product.comboItems.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={<Layers />}
+                  title="Sin productos configurados"
+                  description="Edita este combo para seleccionar qué productos descuenta al venderse."
+                />
+              ) : (
+                <ul className={styles.comboDetailList}>
+                  {product.comboItems.map((item) => {
+                    const low = item.stock !== null && item.stock < item.quantity;
+                    return (
+                      <li key={item.productId}>
+                        <button
+                          type="button"
+                          className={styles.comboDetailRow}
+                          onClick={() => onSelectProduct?.(item.productId)}
+                        >
+                          <ProductThumb name={item.name} imageUrl={item.imageUrl} size={42} />
+                          <div className={styles.comboDetailMain}>
+                            <p className={styles.comboDetailName}>{item.name}</p>
+                            <p className={cx(styles.comboDetailMeta, "num")}>
+                              {formatQty(item.quantity)}× por combo · {formatUSD(item.unitCost)} c/u
+                            </p>
+                          </div>
+                          <div className={styles.comboDetailRight}>
+                            <strong className={cx("num", low && styles.qtyOut)}>
+                              {item.stock !== null ? `${formatQty(item.stock)} disp.` : "Receta"}
+                            </strong>
+                            <ChevronRight className={styles.comboDetailArrow} aria-hidden />
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
           ) : (
-            <ul className={styles.moves}>
-              {movements.map((m) => (
-                <li key={m.id}>
-                  <span className={cx(styles.moveIcon, m.delta >= 0 ? styles.moveIn : styles.moveOut)}>
-                    {m.delta >= 0 ? <Plus /> : <Minus />}
-                  </span>
-                  <div className={styles.moveMain}>
-                    <p>{MOVEMENT_LABELS[m.type] ?? m.type}</p>
-                    <p className={styles.moveMeta}>
-                      {formatDay(m.createdAt)}, {formatTime(m.createdAt)}
-                      {m.notes ? ` · ${m.notes}` : ""}
-                    </p>
+            <>
+              {product.usedInCombos.length > 0 && (
+                <div className={styles.usedInBox}>
+                  <p className={styles.usedInLabel}>
+                    <Layers aria-hidden />
+                    Se descuenta al vender en:
+                  </p>
+                  <div className={styles.usedInChips}>
+                    {product.usedInCombos.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={styles.usedInChip}
+                        onClick={() => onSelectProduct?.(c.id)}
+                      >
+                        {c.name}
+                      </button>
+                    ))}
                   </div>
-                  <div className={styles.moveQty}>
-                    <strong className={cx("num", m.delta >= 0 ? styles.qtyIn : styles.qtyOut)}>
-                      {m.delta >= 0 ? "+" : "−"}
-                      {formatQty(Math.abs(m.delta))}
-                    </strong>
-                    <span className="num">quedan {formatQty(m.balance)}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                </div>
+              )}
+
+              {!isRecipe && canAdjustStock && (
+                <div className={styles.moveActions}>
+                  <Button icon={<PackagePlus />} onClick={() => go("in")}>
+                    Entrada
+                  </Button>
+                  <Button variant="soft" icon={<PackageMinus />} onClick={() => go("out")}>
+                    Salida
+                  </Button>
+                  <Button variant="soft" icon={<ClipboardCheck />} onClick={() => go("count")}>
+                    Conteo
+                  </Button>
+                </div>
+              )}
+
+              <p className={styles.sectionLabel}>Movimientos recientes</p>
+              {movements === null ? (
+                <div className={styles.skeletonList} aria-label="Cargando movimientos">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              ) : movements.length === 0 ? (
+                <EmptyState compact icon={<History />} title="Sin movimientos" description="Las entradas, salidas y ventas aparecerán aquí." />
+              ) : (
+                <ul className={styles.moves}>
+                  {movements.map((m) => (
+                    <li key={m.id}>
+                      <span className={cx(styles.moveIcon, m.delta >= 0 ? styles.moveIn : styles.moveOut)}>
+                        {m.delta >= 0 ? <Plus /> : <Minus />}
+                      </span>
+                      <div className={styles.moveMain}>
+                        <p>{MOVEMENT_LABELS[m.type] ?? m.type}</p>
+                        <p className={styles.moveMeta}>
+                          {formatDay(m.createdAt)}, {formatTime(m.createdAt)}
+                          {m.notes ? ` · ${m.notes}` : ""}
+                        </p>
+                      </div>
+                      <div className={styles.moveQty}>
+                        <strong className={cx("num", m.delta >= 0 ? styles.qtyIn : styles.qtyOut)}>
+                          {m.delta >= 0 ? "+" : "−"}
+                          {formatQty(Math.abs(m.delta))}
+                        </strong>
+                        <span className="num">quedan {formatQty(m.balance)}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </>
       )}
@@ -389,6 +503,8 @@ export function ProductSheet({
             key={product.id}
             formId={formId}
             categories={categories}
+            availableComponents={availableComponents}
+            cannotBeComboReason={cannotBeComboReason}
             costLocked={isRecipe}
             error={error}
             initial={{
@@ -396,9 +512,11 @@ export function ProductSheet({
               category: product.categoryName ?? "",
               sku: product.sku ?? "",
               imageUrl: product.imageUrl,
+              productType: isCombo ? "combo" : "simple",
               price: product.price,
               cost: product.cost,
               minStock: product.minStock,
+              comboItems: product.comboItems.map((it) => ({ productId: it.productId, quantity: it.quantity })),
             }}
             onSubmit={(values) => {
               setError(undefined);
@@ -408,7 +526,7 @@ export function ProductSheet({
                   setError(res.error);
                   return;
                 }
-                toast.success("Producto actualizado.");
+                toast.success(values.productType === "combo" ? "Combo actualizado." : "Producto actualizado.");
                 go("detail");
               });
             }}
