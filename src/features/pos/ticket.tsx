@@ -74,13 +74,17 @@ export function TicketItems({
 export function TicketTotals({
   totals,
   discount,
+  includeIva,
   canDiscount = true,
   onDiscount,
+  onToggleIva,
 }: {
   totals: CartTotals;
   discount: number;
+  includeIva: boolean;
   canDiscount?: boolean;
   onDiscount: (value: number) => void;
+  onToggleIva: () => void;
 }) {
   const inputId = useId();
   const [text, setText] = useState(discount > 0 ? discount.toFixed(2) : "");
@@ -126,8 +130,28 @@ export function TicketTotals({
           </span>
         </div>
       )}
+      <div className={styles.totalRow}>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={includeIva}
+          className={cx(styles.ivaSwitch, includeIva && styles.ivaSwitchActive)}
+          onClick={onToggleIva}
+        >
+          <span className={styles.ivaSwitchTrack} aria-hidden>
+            <span className={styles.ivaSwitchThumb} />
+          </span>
+          <span>IVA 16%</span>
+        </button>
+        <span className={cx("num", !includeIva && styles.ivaMuted)}>
+          {includeIva ? `+${formatUSD(totals.iva)}` : formatUSD(0)}
+        </span>
+      </div>
       <div className={cx(styles.totalRow, styles.grandTotal)}>
-        <span>Total</span>
+        <span className={styles.grandLabel}>
+          Total
+          <small>{includeIva ? "Con IVA (16%)" : "Sin IVA"}</small>
+        </span>
         <span className={styles.grandValue}>
           <strong className="num">{formatUSD(totals.total)}</strong>
           <small className="num">{formatVES(totals.totalVes)}</small>

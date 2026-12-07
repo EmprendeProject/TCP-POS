@@ -263,6 +263,7 @@ export function SalesHistorySheet({
                       <div className={styles.rowMain}>
                         <div className={styles.rowTop}>
                           <span className={styles.rowNum}>{s.number}</span>
+                          {s.taxUsd > 0 && <Pill tone="neutral">IVA</Pill>}
                           {s.status !== "completed" && <Pill tone={st.tone}>{st.label}</Pill>}
                         </div>
                         <p className={styles.rowSub}>{summarizeItems(s)}</p>
@@ -308,6 +309,7 @@ function SaleDetail({ sale }: { sale: SaleHistoryEntry }) {
     rateUsed: sale.rateUsed,
     subtotalUsd: sale.subtotalUsd,
     discountUsd: sale.discountUsd,
+    taxUsd: sale.taxUsd,
     totalUsd: sale.totalUsd,
     totalVes: sale.totalVes,
     items: sale.items.map((item) => ({
@@ -363,6 +365,12 @@ function SaleDetail({ sale }: { sale: SaleHistoryEntry }) {
           <div>
             <span>Descuento</span>
             <strong className="num">−{formatUSD(sale.discountUsd)}</strong>
+          </div>
+        )}
+        {sale.taxUsd > 0 && (
+          <div>
+            <span>IVA (16%)</span>
+            <strong className="num">+{formatUSD(sale.taxUsd)}</strong>
           </div>
         )}
         <div className={styles.detailBreakdownTotal}>

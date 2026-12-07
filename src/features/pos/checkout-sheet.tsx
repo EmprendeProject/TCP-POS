@@ -7,7 +7,7 @@ import { formatMoney, formatRate, formatUSD, formatVES, round2 } from "@/lib/for
 import { Button } from "@/components/ui/button";
 import { NumberField, TextField, parseNumber } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
-import { normalize } from "./cart";
+import { IVA_RATE, normalize } from "./cart";
 import type { PaymentMethod } from "./queries";
 import styles from "./pos.module.css";
 
@@ -75,6 +75,10 @@ function allocate(lines: PayLine[], methods: Map<string, PaymentMethod>, total: 
 export function CheckoutSheet({
   open,
   onClose,
+  baseTotal,
+  iva,
+  includeIva,
+  onToggleIva,
   total,
   totalVes,
   rate,
@@ -85,6 +89,10 @@ export function CheckoutSheet({
 }: {
   open: boolean;
   onClose: () => void;
+  baseTotal: number;
+  iva: number;
+  includeIva: boolean;
+  onToggleIva: () => void;
   total: number;
   totalVes: number;
   rate: number;
@@ -97,6 +105,7 @@ export function CheckoutSheet({
   const nextKey = useRef(1);
   const focusKey = useRef<number | null>(null);
   const autoDefaultKey = useRef<number | null>(null);
+  const prevTotalRef = useRef<number | null>(null);
   const inputs = useRef(new Map<number, HTMLInputElement>());
   const methodById = useMemo(() => new Map(methods.map((m) => [m.id, m])), [methods]);
   const openSeedRef = useRef({ methods, total, rate });
@@ -105,9 +114,11 @@ export function CheckoutSheet({
   useEffect(() => {
     if (!open) {
       autoDefaultKey.current = null;
+      prevTotalRef.current = null;
       return;
     }
     const seed = openSeedRef.current;
+    prevTotalRef.current = seed.total;
     const defaultMethod = findDefaultMethod(seed.methods);
     if (defaultMethod && seed.total > 0 && seed.rate > 0) {
       const amount = round2(defaultMethod.currency === "USD" ? seed.total : seed.total * seed.rate);
@@ -120,6 +131,28 @@ export function CheckoutSheet({
       setLines([]);
     }
   }, [open]);
+
+  // Si el vendedor activa o desactiva el IVA con Cobrar abierto, ajusta un pago único exacto al nuevo total.
+  useEffect(() => {
+    if (!open) return;
+    const prevTotal = prevTotalRef.current;
+    prevTotalRef.current = total;
+    if (prevTotal === null || Math.abs(prevTotal - total) < 0.001) return;
+
+    setLines((current) => {
+      if (current.length !== 1) return current;
+      const line = current[0];
+      const method = methodById.get(line.methodId);
+      if (!method) return current;
+      const isAutoDefault = autoDefaultKey.current !== null && line.key === autoDefaultKey.current;
+      const prevExpected = round2(method.currency === "USD" ? prevTotal : prevTotal * rate);
+      const currentAmount = parseNumber(line.amount);
+      const matchedExact = Number.isFinite(currentAmount) && Math.abs(currentAmount - prevExpected) <= 0.02;
+      if (!isAutoDefault && !matchedExact) return current;
+      const nextAmount = round2(method.currency === "USD" ? total : total * rate);
+      return [{ ...line, amount: nextAmount > 0 ? nextAmount.toFixed(2) : "" }];
+    });
+  }, [open, total, rate, methodById]);
 
   useEffect(() => {
     if (focusKey.current === null) return;
@@ -196,9 +229,32 @@ export function CheckoutSheet({
       }
     >
       <div className={styles.due}>
-        <p className={styles.dueLabel}>Total a cobrar</p>
+        <p className={styles.dueLabel}>{includeIva ? "Total a cobrar · con IVA (16%)" : "Total a cobrar · sin IVA"}</p>
         <p className={cx(styles.dueValue, "num")}>{formatUSD(total)}</p>
         <p className={cx(styles.dueVes, "num")}>{formatVES(totalVes)}</p>
+        <div className={styles.dueIvaWrap}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={includeIva}
+            className={cx(styles.dueIvaBtn, includeIva && styles.dueIvaBtnActive)}
+            onClick={onToggleIva}
+            disabled={submitting}
+          >
+            <span className={styles.dueIvaSwitch} aria-hidden>
+              <span className={styles.dueIvaKnob} />
+            </span>
+            <span>{includeIva ? "Con IVA 16%" : "Sumar IVA 16%"}</span>
+            <span className={cx(styles.dueIvaChip, "num")}>
+              +{formatUSD(includeIva ? iva : round2(baseTotal * IVA_RATE))}
+            </span>
+          </button>
+          {includeIva && (
+            <p className={cx(styles.dueBaseHint, "num")}>
+              Sin IVA: {formatUSD(baseTotal)} · IVA 16%: {formatUSD(iva)}
+            </p>
+          )}
+        </div>
       </div>
 
       <p className={styles.sectionLabel}>Método de pago</p>

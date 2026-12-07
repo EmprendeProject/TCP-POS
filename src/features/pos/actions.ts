@@ -3,14 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext } from "@/lib/context";
-import { startOfDay } from "@/lib/format";
+import { round2, startOfDay } from "@/lib/format";
 import { hasPermission } from "@/lib/permissions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { IVA_RATE } from "./cart";
 
 const saleSchema = z.object({
   idempotencyKey: z.string().uuid(),
   channelId: z.string().uuid().nullable(),
   discountUsd: z.number().min(0),
+  includeIva: z.boolean().default(false),
   items: z
     .array(z.object({ productId: z.string().uuid(), quantity: z.number().positive() }))
     .min(1, "El ticket está vacío."),
@@ -28,7 +30,7 @@ const saleSchema = z.object({
 export type SaleInput = z.infer<typeof saleSchema>;
 export type SaleResult = {
   error?: string;
-  sale?: { number: string; totalUsd: number; totalVes: number };
+  sale?: { number: string; totalUsd: number; totalVes: number; taxUsd: number };
 };
 
 export async function createSaleAction(input: SaleInput): Promise<SaleResult> {
@@ -45,6 +47,23 @@ export async function createSaleAction(input: SaleInput): Promise<SaleResult> {
 
   const d = parsed.data;
   const supabase = await createServerSupabaseClient();
+
+  let taxUsd = 0;
+  if (d.includeIva) {
+    const productIds = [...new Set(d.items.map((i) => i.productId))];
+    const { data: prodRows } = await supabase
+      .from("products")
+      .select("id, sale_price_usd")
+      .eq("business_id", ctx.businessId)
+      .in("id", productIds);
+    const priceById = new Map((prodRows ?? []).map((p) => [p.id, Number(p.sale_price_usd)]));
+    const subtotal = round2(
+      d.items.reduce((sum, item) => sum + round2((priceById.get(item.productId) ?? 0) * item.quantity), 0)
+    );
+    const base = round2(Math.max(subtotal - d.discountUsd, 0));
+    taxUsd = round2(base * IVA_RATE);
+  }
+
   const { data, error } = await supabase.rpc("process_pos_sale", {
     p_business_id: ctx.businessId,
     p_branch_id: ctx.branchId,
@@ -55,8 +74,9 @@ export async function createSaleAction(input: SaleInput): Promise<SaleResult> {
     p_order_type: "takeaway",
     p_idempotency_key: d.idempotencyKey,
     p_discount_usd: d.discountUsd,
-    p_delivery_fee_usd: 0,
-    p_notes: null,
+    // Guardamos el IVA 16% en p_delivery_fee_usd para sumarlo al total cobrado sin inflar la ganancia bruta.
+    p_delivery_fee_usd: taxUsd,
+    p_notes: d.includeIva && taxUsd > 0 ? "IVA 16%" : null,
     p_status: "completed",
     p_items: d.items.map((i) => ({ product_id: i.productId, quantity: i.quantity })),
     p_payments: d.payments.map((p) => ({
@@ -72,7 +92,12 @@ export async function createSaleAction(input: SaleInput): Promise<SaleResult> {
 
   const sale = data as { sale_number: string; total_usd: number; total_ves: number };
   return {
-    sale: { number: sale.sale_number, totalUsd: Number(sale.total_usd), totalVes: Number(sale.total_ves) },
+    sale: {
+      number: sale.sale_number,
+      totalUsd: Number(sale.total_usd),
+      totalVes: Number(sale.total_ves),
+      taxUsd,
+    },
   };
 }
 
@@ -108,6 +133,7 @@ export type SaleHistoryEntry = {
   status: string;
   subtotalUsd: number;
   discountUsd: number;
+  taxUsd: number;
   totalUsd: number;
   totalVes: number;
   rateUsed: number;
@@ -124,6 +150,8 @@ type SaleHistoryRow = {
   status: string;
   subtotal_usd: number;
   discount_usd: number;
+  delivery_fee_usd: number;
+  notes: string | null;
   total_usd: number;
   total_ves: number;
   exchange_rate_used: number;
@@ -162,7 +190,7 @@ export async function getSalesHistoryAction(input?: {
   let query = supabase
     .from("sales")
     .select(
-      "id, sale_number, created_at, status, subtotal_usd, discount_usd, total_usd, total_ves, exchange_rate_used, seller_user_id, employees(full_name), sale_items(id, product_name_snapshot, quantity, unit_price_usd, line_total_usd), payments(id, payment_method_id, currency, amount_original, amount_usd_equivalent, reference_code, payment_methods(id, name))"
+      "id, sale_number, created_at, status, subtotal_usd, discount_usd, delivery_fee_usd, notes, total_usd, total_ves, exchange_rate_used, seller_user_id, employees(full_name), sale_items(id, product_name_snapshot, quantity, unit_price_usd, line_total_usd), payments(id, payment_method_id, currency, amount_original, amount_usd_equivalent, reference_code, payment_methods(id, name))"
     )
     .eq("business_id", ctx.businessId)
     .eq("branch_id", ctx.branchId)
@@ -193,6 +221,7 @@ export async function getSalesHistoryAction(input?: {
     status: s.status,
     subtotalUsd: Number(s.subtotal_usd),
     discountUsd: Number(s.discount_usd),
+    taxUsd: s.notes?.includes("IVA 16%") ? Number(s.delivery_fee_usd) : 0,
     totalUsd: Number(s.total_usd),
     totalVes: Number(s.total_ves),
     rateUsed: Number(s.exchange_rate_used),

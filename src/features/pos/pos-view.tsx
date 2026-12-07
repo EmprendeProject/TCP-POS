@@ -80,7 +80,14 @@ export function PosView({
       if (raw) {
         const saved = JSON.parse(raw) as Partial<Cart>;
         const lines = (saved.lines ?? []).filter((l) => productMap.has(l.productId) && l.qty > 0);
-        dispatch({ type: "load", cart: { lines, discount: canDiscount && lines.length ? Number(saved.discount) || 0 : 0 } });
+        dispatch({
+          type: "load",
+          cart: {
+            lines,
+            discount: canDiscount && lines.length ? Number(saved.discount) || 0 : 0,
+            includeIva: Boolean(saved.includeIva),
+          },
+        });
       }
     } catch {
       // almacenamiento no disponible: seguimos sin persistir
@@ -197,6 +204,7 @@ export function PosView({
         idempotencyKey: key,
         channelId: data.channelId,
         discountUsd: snapshotDiscount,
+        includeIva: cart.includeIva,
         items: totals.lines.map((l) => ({ productId: l.product.id, quantity: l.qty })),
         payments,
       });
@@ -218,6 +226,7 @@ export function PosView({
         rateUsed: rate,
         subtotalUsd: snapshotSubtotal,
         discountUsd: snapshotDiscount,
+        taxUsd: res.sale.taxUsd,
         totalUsd: res.sale.totalUsd,
         totalVes: res.sale.totalVes,
         items: snapshotLines,
@@ -237,11 +246,14 @@ export function PosView({
   const chargeButton = cashOpen ? (
     <button
       type="button"
-      className={cx(styles.barBtn, styles.barLime)}
+      className={cx(styles.barBtn, styles.barLime, cart.includeIva && hasItems && styles.barBtnStack)}
       onClick={startCheckout}
       disabled={!hasItems}
     >
-      Cobrar <span className="num">{formatUSD(totals.total)}</span>
+      <span className={styles.barBtnMain}>
+        Cobrar <span className="num">{formatUSD(totals.total)}</span>
+      </span>
+      {cart.includeIva && hasItems && <span className={styles.barBtnSub}>Con IVA 16%</span>}
     </button>
   ) : canOperateCash ? (
     <Link href="/caja" className={cx(styles.barBtn, styles.barLime)}>
@@ -297,7 +309,26 @@ export function PosView({
         )}
 
         <div className={styles.toolbar}>
-          <SearchField value={query} onChange={setQuery} onEnter={onSearchEnter} placeholder="Buscar producto o código" />
+          <div className={styles.searchRow}>
+            <SearchField
+              className={styles.searchGrow}
+              value={query}
+              onChange={setQuery}
+              onEnter={onSearchEnter}
+              placeholder="Buscar producto o código"
+            />
+            <button
+              type="button"
+              role="switch"
+              aria-checked={cart.includeIva}
+              className={cx(styles.ivaToggle, cart.includeIva && styles.ivaToggleActive)}
+              onClick={() => dispatch({ type: "toggleIva" })}
+              title={cart.includeIva ? "Mostrando monto con IVA (16%)" : "Mostrar monto con IVA (+16%)"}
+            >
+              <span>IVA</span>
+              <span className={styles.ivaToggleBadge}>{cart.includeIva ? "+16%" : "16%"}</span>
+            </button>
+          </div>
           {data.categories.length > 0 && (
             <Chips
               label="Categorías"
@@ -379,8 +410,10 @@ export function PosView({
         <TicketTotals
           totals={totals}
           discount={canDiscount ? cart.discount : 0}
+          includeIva={cart.includeIva}
           canDiscount={canDiscount}
           onDiscount={(value) => dispatch({ type: "discount", value })}
+          onToggleIva={() => dispatch({ type: "toggleIva" })}
         />
         <ChargeBar
           secondary={
@@ -443,17 +476,23 @@ export function PosView({
         />
         {hasItems && (
           <TicketTotals
-          totals={totals}
-          discount={canDiscount ? cart.discount : 0}
-          canDiscount={canDiscount}
-          onDiscount={(value) => dispatch({ type: "discount", value })}
-        />
+            totals={totals}
+            discount={canDiscount ? cart.discount : 0}
+            includeIva={cart.includeIva}
+            canDiscount={canDiscount}
+            onDiscount={(value) => dispatch({ type: "discount", value })}
+            onToggleIva={() => dispatch({ type: "toggleIva" })}
+          />
         )}
       </Sheet>
 
       <CheckoutSheet
         open={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
+        baseTotal={totals.base}
+        iva={totals.iva}
+        includeIva={cart.includeIva}
+        onToggleIva={() => dispatch({ type: "toggleIva" })}
         total={totals.total}
         totalVes={totals.totalVes}
         rate={rate}

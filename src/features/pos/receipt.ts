@@ -30,6 +30,7 @@ export type ReceiptTicket = {
   rateUsed: number;
   subtotalUsd: number;
   discountUsd: number;
+  taxUsd?: number;
   totalUsd: number;
   totalVes: number;
   items: ReceiptItem[];
@@ -80,6 +81,9 @@ export function buildWhatsAppReceiptText(ticket: ReceiptTicket): string {
       ].filter(Boolean)
     : [];
 
+  const taxUsd = ticket.taxUsd ?? 0;
+  const showBreakdown = ticket.discountUsd > 0 || taxUsd > 0;
+
   const lines = [
     `*${ticket.businessName}*`,
     ...headerDetails,
@@ -93,8 +97,9 @@ export function buildWhatsAppReceiptText(ticket: ReceiptTicket): string {
       (i) => `${formatQty(i.quantity)}× ${i.name} — ${formatUSD(i.lineTotalUsd)}`
     ),
     "------------------------------",
-    ticket.discountUsd > 0 ? `Subtotal: ${formatUSD(ticket.subtotalUsd)}` : null,
+    showBreakdown ? `Subtotal: ${formatUSD(ticket.subtotalUsd)}` : null,
     ticket.discountUsd > 0 ? `Descuento: -${formatUSD(ticket.discountUsd)}` : null,
+    taxUsd > 0 ? `IVA (16%): +${formatUSD(taxUsd)}` : null,
     `*TOTAL USD: ${formatUSD(ticket.totalUsd)}*`,
     `*TOTAL Bs: ${formatVES(ticket.totalVes)}*`,
     ticket.rateUsed > 0 ? `Tasa: Bs ${formatRate(ticket.rateUsed)} / $` : null,
@@ -158,6 +163,8 @@ function buildPrintableHtml(ticket: ReceiptTicket, width: PaperWidth): string {
     )
     .join("");
 
+  const taxUsd = ticket.taxUsd ?? 0;
+  const showBreakdown = ticket.discountUsd > 0 || taxUsd > 0;
   const logoHtml = ticket.businessLogoUrl
     ? `<img class="logo" src="${escapeHtml(ticket.businessLogoUrl)}" alt="" />`
     : "";
@@ -232,9 +239,18 @@ function buildPrintableHtml(ticket: ReceiptTicket, width: PaperWidth): string {
 
   <div class="sep"></div>
   ${
+    showBreakdown
+      ? `<div class="row"><span>Subtotal</span><span class="num">${escapeHtml(formatUSD(ticket.subtotalUsd))}</span></div>`
+      : ""
+  }
+  ${
     ticket.discountUsd > 0
-      ? `<div class="row"><span>Subtotal</span><span class="num">${escapeHtml(formatUSD(ticket.subtotalUsd))}</span></div>
-         <div class="row"><span>Descuento</span><span class="num">-${escapeHtml(formatUSD(ticket.discountUsd))}</span></div>`
+      ? `<div class="row"><span>Descuento</span><span class="num">-${escapeHtml(formatUSD(ticket.discountUsd))}</span></div>`
+      : ""
+  }
+  ${
+    taxUsd > 0
+      ? `<div class="row"><span>IVA (16%)</span><span class="num">+${escapeHtml(formatUSD(taxUsd))}</span></div>`
       : ""
   }
   <div class="row total-usd"><span>TOTAL USD</span><span class="num">${escapeHtml(formatUSD(ticket.totalUsd))}</span></div>

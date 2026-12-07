@@ -113,6 +113,8 @@ export function ReceiptActions({
 
 function ThermalPreview({ ticket }: { ticket: ReceiptTicket }) {
   const dateLabel = `${formatDay(ticket.createdAt)}, ${formatTime(ticket.createdAt)}`;
+  const taxUsd = ticket.taxUsd ?? 0;
+  const showBreakdown = ticket.discountUsd > 0 || taxUsd > 0;
   return (
     <div className={styles.paper}>
       <div className={styles.paperCenter}>
@@ -153,17 +155,23 @@ function ThermalPreview({ ticket }: { ticket: ReceiptTicket }) {
 
       <div className={styles.paperSep} />
 
+      {showBreakdown && (
+        <div className={styles.paperRow}>
+          <span>Subtotal</span>
+          <span className="num">{formatUSD(ticket.subtotalUsd)}</span>
+        </div>
+      )}
       {ticket.discountUsd > 0 && (
-        <>
-          <div className={styles.paperRow}>
-            <span>Subtotal</span>
-            <span className="num">{formatUSD(ticket.subtotalUsd)}</span>
-          </div>
-          <div className={styles.paperRow}>
-            <span>Descuento</span>
-            <span className="num">−{formatUSD(ticket.discountUsd)}</span>
-          </div>
-        </>
+        <div className={styles.paperRow}>
+          <span>Descuento</span>
+          <span className="num">−{formatUSD(ticket.discountUsd)}</span>
+        </div>
+      )}
+      {taxUsd > 0 && (
+        <div className={styles.paperRow}>
+          <span>IVA (16%)</span>
+          <span className="num">+{formatUSD(taxUsd)}</span>
+        </div>
       )}
       <div className={cx(styles.paperRow, styles.paperTotal)}>
         <span>TOTAL USD</span>

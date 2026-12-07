@@ -1,18 +1,21 @@
 import { round2 } from "@/lib/format";
 import type { PosProduct } from "./queries";
 
+export const IVA_RATE = 0.16;
+
 export type CartLine = { productId: string; qty: number };
-export type Cart = { lines: CartLine[]; discount: number };
+export type Cart = { lines: CartLine[]; discount: number; includeIva: boolean };
 
 export type CartAction =
   | { type: "add"; id: string }
   | { type: "dec"; id: string }
   | { type: "remove"; id: string }
   | { type: "discount"; value: number }
+  | { type: "toggleIva"; value?: boolean }
   | { type: "clear" }
   | { type: "load"; cart: Cart };
 
-export const EMPTY_CART: Cart = { lines: [], discount: 0 };
+export const EMPTY_CART: Cart = { lines: [], discount: 0, includeIva: false };
 
 export function cartReducer(state: Cart, action: CartAction): Cart {
   switch (action.type) {
@@ -27,14 +30,16 @@ export function cartReducer(state: Cart, action: CartAction): Cart {
       const lines = state.lines
         .map((l) => (l.productId === action.id ? { ...l, qty: l.qty - 1 } : l))
         .filter((l) => l.qty > 0);
-      return { lines, discount: lines.length ? state.discount : 0 };
+      return { ...state, lines, discount: lines.length ? state.discount : 0 };
     }
     case "remove": {
       const lines = state.lines.filter((l) => l.productId !== action.id);
-      return { lines, discount: lines.length ? state.discount : 0 };
+      return { ...state, lines, discount: lines.length ? state.discount : 0 };
     }
     case "discount":
       return { ...state, discount: Math.max(action.value, 0) };
+    case "toggleIva":
+      return { ...state, includeIva: action.value ?? !state.includeIva };
     case "clear":
       return EMPTY_CART;
     case "load":
@@ -49,6 +54,8 @@ export type CartTotals = {
   itemCount: number;
   subtotal: number;
   discount: number;
+  base: number;
+  iva: number;
   total: number;
   totalVes: number;
 };
@@ -61,12 +68,16 @@ export function computeTotals(cart: Cart, products: Map<string, PosProduct>, rat
   }
   const subtotal = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
   const discount = round2(Math.min(cart.discount, subtotal));
-  const total = round2(subtotal - discount);
+  const base = round2(subtotal - discount);
+  const iva = cart.includeIva ? round2(base * IVA_RATE) : 0;
+  const total = round2(base + iva);
   return {
     lines,
     itemCount: lines.reduce((s, l) => s + l.qty, 0),
     subtotal,
     discount,
+    base,
+    iva,
     total,
     totalVes: round2(total * rate),
   };
@@ -74,5 +85,5 @@ export function computeTotals(cart: Cart, products: Map<string, PosProduct>, rat
 
 /** Quita acentos y pasa a minúsculas para búsquedas. */
 export function normalize(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }

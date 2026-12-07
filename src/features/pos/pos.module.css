@@ -85,6 +85,71 @@
   margin-bottom: 16px;
 }
 
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchGrow {
+  flex: 1;
+  min-width: 0;
+}
+
+.ivaToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 52px;
+  padding: 0 8px 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 14.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.15s var(--ease-out);
+}
+
+.ivaToggle:hover {
+  color: var(--ink);
+}
+
+.ivaToggle:active {
+  transform: scale(0.96);
+}
+
+.ivaToggleBadge {
+  display: inline-grid;
+  place-items: center;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.ivaToggleActive,
+.ivaToggleActive:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+.ivaToggleActive .ivaToggleBadge {
+  background: var(--lime);
+  color: var(--ink);
+}
+
 /* ---------- Grilla de productos ---------- */
 
 .grid {
@@ -457,6 +522,73 @@
   text-align: right;
 }
 
+.ivaSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+  margin-left: -5px;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font-size: 15.5px;
+  font-weight: 500;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s var(--ease-out);
+}
+
+.ivaSwitch:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.panel .ivaSwitch:hover {
+  background: var(--surface);
+}
+
+.ivaSwitch:active {
+  transform: scale(0.97);
+}
+
+.ivaSwitchTrack {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  transition: background-color 0.18s ease;
+}
+
+.ivaSwitchThumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(14, 14, 29, 0.2);
+  transition: transform 0.18s var(--ease-out);
+}
+
+.ivaSwitchActive {
+  color: var(--ink);
+}
+
+.ivaSwitchActive .ivaSwitchTrack {
+  background: var(--ink);
+}
+
+.ivaSwitchActive .ivaSwitchThumb {
+  background: var(--lime);
+  transform: translateX(14px);
+}
+
+.ivaMuted {
+  color: var(--ink-3) !important;
+}
+
 .grandTotal {
   align-items: flex-start;
   padding-top: 12px;
@@ -464,6 +596,18 @@
   color: var(--ink);
   font-size: 17px;
   font-weight: 500;
+}
+
+.grandLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.grandLabel small {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 .grandValue {
@@ -539,6 +683,25 @@
   cursor: not-allowed;
 }
 
+.barBtnStack {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.barBtnMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.1;
+}
+
+.barBtnSub {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.72;
+}
+
 .barLight {
   background: var(--surface);
   color: var(--ink);
@@ -602,6 +765,96 @@
   margin-top: 2px;
   color: var(--ink-2);
   font-size: 16px;
+}
+
+.dueIvaWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.dueIvaBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 7px 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.15s var(--ease-out);
+}
+
+.dueIvaBtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.dueIvaBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dueIvaSwitch {
+  display: inline-flex;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  transition: background-color 0.18s ease;
+}
+
+.dueIvaKnob {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(14, 14, 29, 0.2);
+  transition: transform 0.18s var(--ease-out);
+}
+
+.dueIvaChip {
+  display: inline-grid;
+  place-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.dueIvaBtnActive {
+  background: var(--ink);
+  color: #fff;
+}
+
+.dueIvaBtnActive .dueIvaSwitch {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.dueIvaBtnActive .dueIvaKnob {
+  background: var(--lime);
+  transform: translateX(14px);
+}
+
+.dueIvaBtnActive .dueIvaChip {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.dueBaseHint {
+  color: var(--ink-2);
+  font-size: 13px;
 }
 
 .sectionLabel {
