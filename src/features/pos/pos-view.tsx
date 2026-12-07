@@ -30,11 +30,13 @@ import { createSaleAction } from "./actions";
 import { EMPTY_CART, cartReducer, computeTotals, normalize, type Cart } from "./cart";
 import { CheckoutSheet, type AppliedPayment, type Change } from "./checkout-sheet";
 import type { PosData } from "./queries";
+import type { ReceiptTicket } from "./receipt";
+import { ReceiptActions } from "./receipt-actions";
 import { SalesHistorySheet } from "./sales-history-sheet";
 import { ChargeBar, TicketItems, TicketTotals } from "./ticket";
 import styles from "./pos.module.css";
 
-type Success = { number: string; totalUsd: number; totalVes: number; change: Change };
+type Success = { number: string; totalUsd: number; totalVes: number; change: Change; ticket: ReceiptTicket };
 
 export function PosView({
   data,
@@ -52,8 +54,9 @@ export function PosView({
   canOperateCash?: boolean;
 }) {
   const toast = useToast();
-  const { openRate } = useShell();
+  const { info, openRate } = useShell();
   const productMap = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
+  const methodMap = useMemo(() => new Map(data.methods.map((m) => [m.id, m])), [data.methods]);
 
   const [cart, dispatch] = useReducer(cartReducer, EMPTY_CART);
   const [loaded, setLoaded] = useState(false);
@@ -171,11 +174,29 @@ export function PosView({
 
   function confirmSale(payments: AppliedPayment[], change: Change) {
     const key = (idempotencyKey.current ??= uuid());
+    const snapshotLines = totals.lines.map((l) => ({
+      name: l.product.name,
+      quantity: l.qty,
+      unitPriceUsd: l.product.price,
+      lineTotalUsd: l.lineTotal,
+    }));
+    const snapshotSubtotal = totals.subtotal;
+    const snapshotDiscount = canDiscount ? totals.discount : 0;
+    const snapshotPayments = payments.map((p) => {
+      const m = methodMap.get(p.methodId);
+      return {
+        methodName: m?.name ?? "Pago",
+        currency: (m?.currency ?? "USD") as "USD" | "VES",
+        amountOriginal: p.amount,
+        reference: p.reference ?? null,
+      };
+    });
+
     startSubmit(async () => {
       const res = await createSaleAction({
         idempotencyKey: key,
         channelId: data.channelId,
-        discountUsd: canDiscount ? totals.discount : 0,
+        discountUsd: snapshotDiscount,
         items: totals.lines.map((l) => ({ productId: l.product.id, quantity: l.qty })),
         payments,
       });
@@ -183,10 +204,30 @@ export function PosView({
         toast.error(res.error ?? "No se pudo registrar la venta.");
         return;
       }
+      const ticket: ReceiptTicket = {
+        businessName: info.businessName,
+        businessLogoUrl: info.businessLogoUrl,
+        businessTaxId: info.businessTaxId,
+        businessPhone: info.businessPhone,
+        businessAddress: info.businessAddress,
+        branchName: info.branchName,
+        sellerName: info.userName,
+        saleNumber: res.sale.number,
+        createdAt: new Date().toISOString(),
+        status: "completed",
+        rateUsed: rate,
+        subtotalUsd: snapshotSubtotal,
+        discountUsd: snapshotDiscount,
+        totalUsd: res.sale.totalUsd,
+        totalVes: res.sale.totalVes,
+        items: snapshotLines,
+        payments: snapshotPayments,
+        change,
+      };
       setCheckoutOpen(false);
       dispatch({ type: "clear" });
       setHistoryVersion((v) => v + 1);
-      setLastSale({ ...res.sale, change });
+      setLastSale({ ...res.sale, change, ticket });
       setSuccessOpen(true);
     });
   }
@@ -453,6 +494,7 @@ export function PosView({
                 </strong>
               </div>
             )}
+            <ReceiptActions key={lastSale.ticket.saleNumber} ticket={lastSale.ticket} />
           </div>
         )}
       </Sheet>

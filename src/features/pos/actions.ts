@@ -111,6 +111,7 @@ export type SaleHistoryEntry = {
   totalUsd: number;
   totalVes: number;
   rateUsed: number;
+  sellerName: string | null;
   isMine: boolean;
   items: SaleHistoryItem[];
   payments: SaleHistoryPayment[];
@@ -127,6 +128,7 @@ type SaleHistoryRow = {
   total_ves: number;
   exchange_rate_used: number;
   seller_user_id: string | null;
+  employees: { full_name: string } | null;
   sale_items: Array<{
     id: string;
     product_name_snapshot: string;
@@ -160,7 +162,7 @@ export async function getSalesHistoryAction(input?: {
   let query = supabase
     .from("sales")
     .select(
-      "id, sale_number, created_at, status, subtotal_usd, discount_usd, total_usd, total_ves, exchange_rate_used, seller_user_id, sale_items(id, product_name_snapshot, quantity, unit_price_usd, line_total_usd), payments(id, payment_method_id, currency, amount_original, amount_usd_equivalent, reference_code, payment_methods(id, name))"
+      "id, sale_number, created_at, status, subtotal_usd, discount_usd, total_usd, total_ves, exchange_rate_used, seller_user_id, employees(full_name), sale_items(id, product_name_snapshot, quantity, unit_price_usd, line_total_usd), payments(id, payment_method_id, currency, amount_original, amount_usd_equivalent, reference_code, payment_methods(id, name))"
     )
     .eq("business_id", ctx.businessId)
     .eq("branch_id", ctx.branchId)
@@ -194,6 +196,7 @@ export async function getSalesHistoryAction(input?: {
     totalUsd: Number(s.total_usd),
     totalVes: Number(s.total_ves),
     rateUsed: Number(s.exchange_rate_used),
+    sellerName: s.employees?.full_name ?? null,
     isMine: s.seller_user_id === ctx.userId,
     items: (s.sale_items ?? []).map((item) => ({
       id: item.id,

@@ -9,9 +9,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { Pill, type PillTone } from "@/components/ui/pill";
 import { Sheet } from "@/components/ui/sheet";
+import { useShell } from "@/components/shell/shell-context";
 import { getSalesHistoryAction, type SaleHistoryEntry, type SalesRange } from "./actions";
 import { normalize } from "./cart";
 import type { PaymentMethod } from "./queries";
+import type { ReceiptTicket } from "./receipt";
+import { ReceiptActions } from "./receipt-actions";
 import styles from "./sales-history-sheet.module.css";
 
 const RANGE_OPTIONS: Array<{ value: SalesRange; label: string }> = [
@@ -288,7 +291,38 @@ export function SalesHistorySheet({
 }
 
 function SaleDetail({ sale }: { sale: SaleHistoryEntry }) {
+  const { info } = useShell();
   const st = STATUS_META[sale.status] ?? { label: sale.status, tone: "neutral" as const };
+
+  const ticket: ReceiptTicket = {
+    businessName: info.businessName,
+    businessLogoUrl: info.businessLogoUrl,
+    businessTaxId: info.businessTaxId,
+    businessPhone: info.businessPhone,
+    businessAddress: info.businessAddress,
+    branchName: info.branchName,
+    sellerName: sale.sellerName ?? info.userName,
+    saleNumber: sale.number,
+    createdAt: sale.createdAt,
+    status: sale.status,
+    rateUsed: sale.rateUsed,
+    subtotalUsd: sale.subtotalUsd,
+    discountUsd: sale.discountUsd,
+    totalUsd: sale.totalUsd,
+    totalVes: sale.totalVes,
+    items: sale.items.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      unitPriceUsd: item.unitPriceUsd,
+      lineTotalUsd: item.lineTotalUsd,
+    })),
+    payments: sale.payments.map((pay) => ({
+      methodName: pay.methodName,
+      currency: pay.currency,
+      amountOriginal: pay.amountOriginal,
+      reference: pay.reference,
+    })),
+  };
 
   return (
     <>
@@ -352,6 +386,8 @@ function SaleDetail({ sale }: { sale: SaleHistoryEntry }) {
           </li>
         ))}
       </ul>
+
+      <ReceiptActions key={sale.id} ticket={ticket} showPreviewToggle={false} />
     </>
   );
 }
