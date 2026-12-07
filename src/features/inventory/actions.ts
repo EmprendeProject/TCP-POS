@@ -111,19 +111,16 @@ export async function createProductAction(input: ProductInput & { initialStock: 
       });
       if (stockError) return { error: `Producto creado, pero no se pudo cargar el stock: ${stockError.message}` };
     } else {
-      await supabase.from("inventories").upsert(
-        {
-          business_id: ctx.businessId,
-          branch_id: ctx.branchId,
-          warehouse_id: ctx.warehouseId,
-          item_type: "product",
-          product_id: product.id,
-          quantity_on_hand: 0,
-          min_stock: d.minStock,
-          avg_unit_cost_usd: d.cost,
-        },
-        { onConflict: "warehouse_id,product_id" }
-      );
+      await supabase.from("inventories").insert({
+        business_id: ctx.businessId,
+        branch_id: ctx.branchId,
+        warehouse_id: ctx.warehouseId,
+        item_type: "product",
+        product_id: product.id,
+        quantity_on_hand: 0,
+        min_stock: d.minStock,
+        avg_unit_cost_usd: d.cost,
+      });
     }
 
     revalidatePath("/", "layout");
@@ -358,6 +355,7 @@ const bulkRowSchema = z.object({
   name: z.string().trim().min(2).max(120),
   category: z.string().trim().max(60).optional(),
   sku: z.string().trim().max(60).optional(),
+  notes: z.string().trim().max(400).optional(),
   imageUrl: z.string().trim().max(1000).optional(),
   price: z.number().min(0),
   cost: z.number().min(0),
@@ -369,6 +367,7 @@ const bulkImportSchema = z.object({
   rows: z.array(bulkRowSchema).min(1, "No hay filas válidas para importar.").max(MAX_BULK_ROWS),
   onDuplicate: z.enum(["update", "skip"]).default("update"),
   existingStockMode: z.enum(["ignore", "add", "set"]).default("ignore"),
+  finalize: z.boolean().default(true),
 });
 
 export type BulkImportSummary = {
@@ -377,6 +376,12 @@ export type BulkImportSummary = {
   skipped: number;
   failed: Array<{ rowNumber: number; name: string; error: string }>;
 };
+
+async function runPool<T>(items: T[], concurrency: number, worker: (item: T) => Promise<void>) {
+  for (let i = 0; i < items.length; i += concurrency) {
+    await Promise.all(items.slice(i, i + concurrency).map(worker));
+  }
+}
 
 export async function bulkImportProductsAction(
   input: z.infer<typeof bulkImportSchema>
@@ -391,8 +396,9 @@ export async function bulkImportProductsAction(
   if (!ctx.warehouseId) {
     return { error: "Tu sucursal no tiene un almacén configurado." };
   }
+  const warehouseId = ctx.warehouseId;
 
-  const { rows, onDuplicate, existingStockMode } = parsed.data;
+  const { rows, onDuplicate, existingStockMode, finalize } = parsed.data;
   const needsAdjustPerm =
     (onDuplicate === "update" && existingStockMode !== "ignore") || rows.some((r) => r.stock !== null && r.stock > 0);
   if (needsAdjustPerm && !hasPermission(ctx.permissions, "inventory.adjust")) {
@@ -417,202 +423,246 @@ export async function bulkImportProductsAction(
     byName.set(normalize(p.name), entry);
   }
 
+  // 1) Resolver y crear todas las categorías nuevas en un solo lote.
   const categoryBySlug = new Map<string, string>((existingCategories ?? []).map((c) => [c.slug, c.id]));
+  const missingCats = new Map<string, string>();
+  for (const row of rows) {
+    const clean = row.category?.trim();
+    if (!clean) continue;
+    const slug = slugify(clean) || "general";
+    if (!categoryBySlug.has(slug) && !missingCats.has(slug)) {
+      missingCats.set(slug, clean);
+    }
+  }
+  if (missingCats.size > 0) {
+    const catPayloads = [...missingCats.entries()].map(([slug, name]) => ({
+      business_id: ctx.businessId,
+      name,
+      slug,
+      color: "#CDEB7C",
+      icon: "package",
+    }));
+    const { data: createdCats } = await supabase.from("categories").insert(catPayloads).select("id, slug");
+    if (createdCats) {
+      for (const c of createdCats) categoryBySlug.set(c.slug, c.id);
+    } else {
+      // Fallback si alguna categoría existía por concurrencia.
+      const { data: refreshed } = await supabase.from("categories").select("id, slug").eq("business_id", ctx.businessId);
+      for (const c of refreshed ?? []) categoryBySlug.set(c.slug, c.id);
+    }
+  }
 
-  async function ensureCategory(name?: string): Promise<string | null> {
+  const getCategoryId = (name?: string) => {
     const clean = name?.trim();
     if (!clean) return null;
-    const slug = slugify(clean) || "general";
-    const cached = categoryBySlug.get(slug);
-    if (cached) return cached;
-
-    const { data: created, error } = await supabase
-      .from("categories")
-      .insert({ business_id: ctx.businessId, name: clean, slug, color: "#CDEB7C", icon: "package" })
-      .select("id")
-      .single();
-    if (error) {
-      // Si ya existía inactiva/concurrente, la buscamos.
-      const { data: found } = await supabase
-        .from("categories")
-        .select("id")
-        .eq("business_id", ctx.businessId)
-        .eq("slug", slug)
-        .maybeSingle();
-      if (found) {
-        categoryBySlug.set(slug, found.id);
-        return found.id;
-      }
-      throw new Error(error.message);
-    }
-    categoryBySlug.set(slug, created.id);
-    return created.id;
-  }
+    return categoryBySlug.get(slugify(clean) || "general") ?? null;
+  };
 
   const summary: BulkImportSummary = { created: 0, updated: 0, skipped: 0, failed: [] };
 
+  type RowItem = z.infer<typeof bulkRowSchema>;
+  const toCreate: Array<{ row: RowItem; categoryId: string | null }> = [];
+  const toUpdate: Array<{
+    row: RowItem;
+    categoryId: string | null;
+    match: { id: string; has_recipe: boolean; track_inventory: boolean };
+  }> = [];
+
+  // Evitar duplicados dentro del mismo lote: la primera aparición crea, repetidas se omiten/actualizan.
+  const seenNewName = new Set<string>();
+  const seenNewSku = new Set<string>();
+
   for (const row of rows) {
-    try {
-      const match =
-        (row.sku ? bySku.get(row.sku.trim().toLowerCase()) : undefined) ?? byName.get(normalize(row.name));
-      const categoryId = row.category ? await ensureCategory(row.category) : null;
+    const skuKey = row.sku?.trim().toLowerCase();
+    const nameKey = normalize(row.name);
+    const match = (skuKey ? bySku.get(skuKey) : undefined) ?? byName.get(nameKey);
+    const categoryId = getCategoryId(row.category);
 
-      if (match) {
-        if (onDuplicate === "skip") {
-          summary.skipped += 1;
-          continue;
-        }
-
-        const updatePatch: Record<string, unknown> = {
-          name: row.name,
-          sale_price_usd: row.price,
-          min_stock: row.minStock,
-          updated_at: new Date().toISOString(),
-        };
-        if (categoryId) updatePatch.category_id = categoryId;
-        if (row.sku) updatePatch.sku = row.sku;
-        if (row.imageUrl && isValidImageUrl(row.imageUrl)) updatePatch.image_url = row.imageUrl;
-        if (!match.has_recipe) {
-          updatePatch.manual_cost_usd = row.cost;
-          updatePatch.calculated_cost_usd = row.cost;
-        }
-
-        const { error: updErr } = await supabase
-          .from("products")
-          .update(updatePatch)
-          .eq("id", match.id)
-          .eq("business_id", ctx.businessId);
-        if (updErr) {
-          summary.failed.push({ rowNumber: row.rowNumber, name: row.name, error: updErr.message });
-          continue;
-        }
-
-        await supabase
-          .from("inventories")
-          .update({ min_stock: row.minStock })
-          .eq("warehouse_id", ctx.warehouseId)
-          .eq("product_id", match.id);
-
-        if (!match.has_recipe && row.stock !== null && existingStockMode !== "ignore") {
-          if (!match.track_inventory) {
-            await supabase.from("products").update({ track_inventory: true }).eq("id", match.id);
-          }
-          if (existingStockMode === "set" || row.stock > 0) {
-            const movementType =
-              existingStockMode === "set" ? "physical_count" : row.cost > 0 ? "purchase_in" : "manual_in";
-            const { error: stockErr } = await supabase.rpc("adjust_inventory_atomic", {
-              p_business_id: ctx.businessId,
-              p_branch_id: ctx.branchId,
-              p_warehouse_id: ctx.warehouseId,
-              p_item_type: "product",
-              p_item_id: match.id,
-              p_movement_type: movementType,
-              p_input_qty: row.stock,
-              p_use_purchase_unit: false,
-              p_unit_cost_usd: existingStockMode === "add" && row.cost > 0 ? row.cost : null,
-              p_notes: existingStockMode === "set" ? "Conteo por importación masiva" : "Entrada por importación masiva",
-            });
-            if (stockErr) {
-              summary.failed.push({ rowNumber: row.rowNumber, name: row.name, error: stockErr.message });
-              continue;
-            }
-          }
-        }
-
-        summary.updated += 1;
+    if (match) {
+      if (onDuplicate === "skip") {
+        summary.skipped += 1;
       } else {
-        const { data: created, error: insErr } = await supabase
-          .from("products")
-          .insert({
-            business_id: ctx.businessId,
-            category_id: categoryId,
-            name: row.name,
-            sku: row.sku || null,
-            image_url: row.imageUrl && isValidImageUrl(row.imageUrl) ? row.imageUrl : null,
-            product_type: "simple",
-            sale_price_usd: row.price,
-            manual_cost_usd: row.cost,
-            calculated_cost_usd: row.cost,
-            has_recipe: false,
-            track_inventory: true,
-            min_stock: row.minStock,
-            is_available: true,
-            is_active: true,
-          })
-          .select("id")
-          .single();
-
-        if (insErr) {
-          summary.failed.push({ rowNumber: row.rowNumber, name: row.name, error: insErr.message });
-          continue;
-        }
-
-        const entry = { id: created.id, has_recipe: false, track_inventory: true };
-        if (row.sku) bySku.set(row.sku.trim().toLowerCase(), entry);
-        byName.set(normalize(row.name), entry);
-
-        if (row.stock !== null && row.stock > 0) {
-          const { error: stockErr } = await supabase.rpc("adjust_inventory_atomic", {
-            p_business_id: ctx.businessId,
-            p_branch_id: ctx.branchId,
-            p_warehouse_id: ctx.warehouseId,
-            p_item_type: "product",
-            p_item_id: created.id,
-            p_movement_type: row.cost > 0 ? "purchase_in" : "manual_in",
-            p_input_qty: row.stock,
-            p_use_purchase_unit: false,
-            p_unit_cost_usd: row.cost > 0 ? row.cost : null,
-            p_notes: "Stock inicial (importación masiva)",
-          });
-          if (stockErr) {
-            summary.failed.push({
-              rowNumber: row.rowNumber,
-              name: row.name,
-              error: `Producto creado, error cargando stock: ${stockErr.message}`,
-            });
-            continue;
-          }
-        } else {
-          await supabase.from("inventories").upsert(
-            {
-              business_id: ctx.businessId,
-              branch_id: ctx.branchId,
-              warehouse_id: ctx.warehouseId,
-              item_type: "product",
-              product_id: created.id,
-              quantity_on_hand: 0,
-              min_stock: row.minStock,
-              avg_unit_cost_usd: row.cost,
-            },
-            { onConflict: "warehouse_id,product_id" }
-          );
-        }
-
-        summary.created += 1;
+        toUpdate.push({ row, categoryId, match });
       }
-    } catch (err) {
-      summary.failed.push({
-        rowNumber: row.rowNumber,
-        name: row.name,
-        error: err instanceof Error ? err.message : "Error inesperado",
-      });
+    } else if ((skuKey && seenNewSku.has(skuKey)) || seenNewName.has(nameKey)) {
+      summary.skipped += 1;
+    } else {
+      if (skuKey) seenNewSku.add(skuKey);
+      seenNewName.add(nameKey);
+      toCreate.push({ row, categoryId });
     }
   }
 
-  await supabase.from("audit_logs").insert({
-    business_id: ctx.businessId,
-    branch_id: ctx.branchId,
-    actor_user_id: ctx.userId,
-    action: "inventory_bulk_import",
-    entity_table: "products",
-    new_data_json: {
-      created: summary.created,
-      updated: summary.updated,
-      skipped: summary.skipped,
-      failed: summary.failed.length,
-    },
+  // 2) Creación masiva de productos nuevos en 1 sola consulta (con fallback fila a fila si algo falla).
+  const createdWithMeta: Array<{ id: string; row: RowItem }> = [];
+  if (toCreate.length > 0) {
+    const payloads = toCreate.map(({ row, categoryId }) => ({
+      business_id: ctx.businessId,
+      category_id: categoryId,
+      name: row.name,
+      sku: row.sku || null,
+      description: row.notes || null,
+      image_url: row.imageUrl && isValidImageUrl(row.imageUrl) ? row.imageUrl : null,
+      product_type: "simple",
+      sale_price_usd: row.price,
+      manual_cost_usd: row.cost,
+      calculated_cost_usd: row.cost,
+      has_recipe: false,
+      track_inventory: true,
+      min_stock: row.minStock,
+      is_available: true,
+      is_active: true,
+    }));
+
+    const { data: insertedBatch, error: batchErr } = await supabase.from("products").insert(payloads).select("id");
+
+    if (!batchErr && insertedBatch && insertedBatch.length === toCreate.length) {
+      for (let i = 0; i < toCreate.length; i++) {
+        createdWithMeta.push({ id: insertedBatch[i].id, row: toCreate[i].row });
+      }
+    } else {
+      // Fallback individual para aislar cualquier fila con error (p. ej. SKU duplicado).
+      for (let i = 0; i < toCreate.length; i++) {
+        const { data: single, error: singleErr } = await supabase
+          .from("products")
+          .insert(payloads[i])
+          .select("id")
+          .single();
+        if (singleErr || !single) {
+          summary.failed.push({
+            rowNumber: toCreate[i].row.rowNumber,
+            name: toCreate[i].row.name,
+            error: singleErr?.message ?? "No se pudo crear el producto",
+          });
+        } else {
+          createdWithMeta.push({ id: single.id, row: toCreate[i].row });
+        }
+      }
+    }
+  }
+
+  // 3) Inicializar inventario de productos nuevos: lote directo para stock=0 y RPC en paralelo para stock>0.
+  const zeroStockNew = createdWithMeta.filter(({ row }) => row.stock === null || row.stock <= 0);
+  const positiveStockNew = createdWithMeta.filter(({ row }) => row.stock !== null && row.stock > 0);
+
+  if (zeroStockNew.length > 0) {
+    await supabase.from("inventories").insert(
+      zeroStockNew.map(({ id, row }) => ({
+        business_id: ctx.businessId,
+        branch_id: ctx.branchId,
+        warehouse_id: warehouseId,
+        item_type: "product",
+        product_id: id,
+        quantity_on_hand: 0,
+        min_stock: row.minStock,
+        avg_unit_cost_usd: row.cost,
+      }))
+    );
+    summary.created += zeroStockNew.length;
+  }
+
+  await runPool(positiveStockNew, 6, async ({ id, row }) => {
+    const { error: stockErr } = await supabase.rpc("adjust_inventory_atomic", {
+      p_business_id: ctx.businessId,
+      p_branch_id: ctx.branchId,
+      p_warehouse_id: warehouseId,
+      p_item_type: "product",
+      p_item_id: id,
+      p_movement_type: row.cost > 0 ? "purchase_in" : "manual_in",
+      p_input_qty: row.stock!,
+      p_use_purchase_unit: false,
+      p_unit_cost_usd: row.cost > 0 ? row.cost : null,
+      p_notes: "Stock inicial (importación masiva)",
+    });
+    if (stockErr) {
+      summary.failed.push({
+        rowNumber: row.rowNumber,
+        name: row.name,
+        error: `Producto creado, error cargando stock: ${stockErr.message}`,
+      });
+    } else {
+      summary.created += 1;
+    }
   });
 
-  revalidatePath("/", "layout");
+  // 4) Actualizar productos existentes en paralelo (pool de 6).
+  await runPool(toUpdate, 6, async ({ row, categoryId, match }) => {
+    const updatePatch: Record<string, unknown> = {
+      name: row.name,
+      sale_price_usd: row.price,
+      min_stock: row.minStock,
+      updated_at: new Date().toISOString(),
+    };
+    if (categoryId) updatePatch.category_id = categoryId;
+    if (row.sku) updatePatch.sku = row.sku;
+    if (row.notes !== undefined) updatePatch.description = row.notes || null;
+    if (row.imageUrl && isValidImageUrl(row.imageUrl)) updatePatch.image_url = row.imageUrl;
+    if (!match.has_recipe) {
+      updatePatch.manual_cost_usd = row.cost;
+      updatePatch.calculated_cost_usd = row.cost;
+    }
+
+    const { error: updErr } = await supabase
+      .from("products")
+      .update(updatePatch)
+      .eq("id", match.id)
+      .eq("business_id", ctx.businessId);
+    if (updErr) {
+      summary.failed.push({ rowNumber: row.rowNumber, name: row.name, error: updErr.message });
+      return;
+    }
+
+    await supabase
+      .from("inventories")
+      .update({ min_stock: row.minStock })
+      .eq("warehouse_id", warehouseId)
+      .eq("product_id", match.id);
+
+    if (!match.has_recipe && row.stock !== null && existingStockMode !== "ignore") {
+      if (!match.track_inventory) {
+        await supabase.from("products").update({ track_inventory: true }).eq("id", match.id);
+      }
+      if (existingStockMode === "set" || row.stock > 0) {
+        const movementType =
+          existingStockMode === "set" ? "physical_count" : row.cost > 0 ? "purchase_in" : "manual_in";
+        const { error: stockErr } = await supabase.rpc("adjust_inventory_atomic", {
+          p_business_id: ctx.businessId,
+          p_branch_id: ctx.branchId,
+          p_warehouse_id: warehouseId,
+          p_item_type: "product",
+          p_item_id: match.id,
+          p_movement_type: movementType,
+          p_input_qty: row.stock,
+          p_use_purchase_unit: false,
+          p_unit_cost_usd: existingStockMode === "add" && row.cost > 0 ? row.cost : null,
+          p_notes: existingStockMode === "set" ? "Conteo por importación masiva" : "Entrada por importación masiva",
+        });
+        if (stockErr) {
+          summary.failed.push({ rowNumber: row.rowNumber, name: row.name, error: stockErr.message });
+          return;
+        }
+      }
+    }
+
+    summary.updated += 1;
+  });
+
+  if (finalize) {
+    await supabase.from("audit_logs").insert({
+      business_id: ctx.businessId,
+      branch_id: ctx.branchId,
+      actor_user_id: ctx.userId,
+      action: "inventory_bulk_import",
+      entity_table: "products",
+      new_data_json: {
+        created: summary.created,
+        updated: summary.updated,
+        skipped: summary.skipped,
+        failed: summary.failed.length,
+      },
+    });
+    revalidatePath("/", "layout");
+  }
+
   return { summary };
 }

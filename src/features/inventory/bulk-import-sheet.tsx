@@ -24,6 +24,9 @@ type InputTab = "file" | "paste";
 type DuplicateMode = "update" | "skip";
 type StockMode = "ignore" | "add" | "set";
 
+const CHUNK_SIZE = 50;
+const PREVIEW_LIMIT = 80;
+
 export function BulkImportSheet({
   open,
   onClose,
@@ -46,8 +49,9 @@ export function BulkImportSheet({
   const [existingStockMode, setExistingStockMode] = useState<StockMode>("ignore");
   const [error, setError] = useState<string>();
   const [summary, setSummary] = useState<BulkImportSummary | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [parsing, startParsing] = useTransition();
-  const [importing, startImporting] = useTransition();
+  const [importing, setImporting] = useState(false);
 
   const existingBySku = useMemo(() => {
     const map = new Map<string, InvProduct>();
@@ -68,6 +72,7 @@ export function BulkImportSheet({
   function resetAll() {
     setParsed(null);
     setSummary(null);
+    setProgress(null);
     setError(undefined);
     setFileName(null);
     setPasteText("");
@@ -130,38 +135,53 @@ export function BulkImportSheet({
   }
 
   const annotated = useMemo(() => {
-    if (!parsed) return { rows: [], newCount: 0, existingCount: 0, existingHasStock: false };
+    if (!parsed) return { visibleRows: [], hiddenValidCount: 0, newCount: 0, existingCount: 0, existingHasStock: false };
     let newCount = 0;
     let existingCount = 0;
     let existingHasStock = false;
 
-    const rows = parsed.rows.map((r) => {
-      if (r.error) return { ...r, kind: "error" as const };
+    const errorRows: Array<(typeof parsed.rows)[number] & { kind: "error" }> = [];
+    const validRows: Array<(typeof parsed.rows)[number] & { kind: "new" | "existing" }> = [];
+
+    for (const r of parsed.rows) {
+      if (r.error) {
+        errorRows.push({ ...r, kind: "error" });
+        continue;
+      }
       const exists =
         (r.sku ? existingBySku.has(r.sku.trim().toLowerCase()) : false) || existingByName.has(normalize(r.name));
       if (exists) {
         existingCount++;
         if (r.stock !== null) existingHasStock = true;
-        return { ...r, kind: "existing" as const };
+        validRows.push({ ...r, kind: "existing" });
+      } else {
+        newCount++;
+        validRows.push({ ...r, kind: "new" });
       }
-      newCount++;
-      return { ...r, kind: "new" as const };
-    });
+    }
 
-    return { rows, newCount, existingCount, existingHasStock };
+    const shownValid = validRows.slice(0, PREVIEW_LIMIT);
+    return {
+      visibleRows: [...errorRows, ...shownValid],
+      hiddenValidCount: Math.max(validRows.length - shownValid.length, 0),
+      newCount,
+      existingCount,
+      existingHasStock,
+    };
   }, [parsed, existingBySku, existingByName]);
 
   const actionableCount = annotated.newCount + (onDuplicate === "update" ? annotated.existingCount : 0);
 
-  function runImport() {
+  async function runImport() {
     if (!parsed) return;
     const validRows = parsed.rows
       .filter((r) => !r.error)
-      .map(({ rowNumber, name, category, sku, imageUrl, price, cost, stock, minStock }) => ({
+      .map(({ rowNumber, name, category, sku, notes, imageUrl, price, cost, stock, minStock }) => ({
         rowNumber,
         name,
         category,
         sku,
+        notes,
         imageUrl,
         price,
         cost,
@@ -175,24 +195,48 @@ export function BulkImportSheet({
     }
 
     setError(undefined);
-    startImporting(async () => {
-      const res = await bulkImportProductsAction({
-        rows: validRows,
-        onDuplicate,
-        existingStockMode: canAdjustStock ? existingStockMode : "ignore",
-      });
-      if (res.error || !res.summary) {
-        setError(res.error ?? "No se pudo completar la importación.");
-        return;
+    setImporting(true);
+    setProgress({ done: 0, total: validRows.length });
+
+    const totalSummary: BulkImportSummary = { created: 0, updated: 0, skipped: 0, failed: [] };
+
+    try {
+      for (let i = 0; i < validRows.length; i += CHUNK_SIZE) {
+        const chunk = validRows.slice(i, i + CHUNK_SIZE);
+        const isLast = i + CHUNK_SIZE >= validRows.length;
+        const res = await bulkImportProductsAction({
+          rows: chunk,
+          onDuplicate,
+          existingStockMode: canAdjustStock ? existingStockMode : "ignore",
+          finalize: isLast,
+        });
+
+        if (res.error || !res.summary) {
+          setError(res.error ?? "No se pudo completar la importación.");
+          setImporting(false);
+          return;
+        }
+
+        totalSummary.created += res.summary.created;
+        totalSummary.updated += res.summary.updated;
+        totalSummary.skipped += res.summary.skipped;
+        totalSummary.failed.push(...res.summary.failed);
+        setProgress({ done: Math.min(i + chunk.length, validRows.length), total: validRows.length });
       }
-      setSummary(res.summary);
+
+      setSummary(totalSummary);
       toast.success(
-        `Importación lista: ${res.summary.created} creados${res.summary.updated ? `, ${res.summary.updated} actualizados` : ""}.`
+        `Importación lista: ${totalSummary.created} creados${totalSummary.updated ? `, ${totalSummary.updated} actualizados` : ""}.`
       );
-    });
+    } catch {
+      setError("Ocurrió un error de conexión durante la importación. Los lotes previos quedaron guardados.");
+    } finally {
+      setImporting(false);
+    }
   }
 
   const busy = parsing || importing;
+  const pct = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
 
   const footer = summary ? (
     <Button block size="lg" onClick={handleClose}>
@@ -208,9 +252,11 @@ export function BulkImportSheet({
         icon={<Upload />}
         loading={importing}
         disabled={busy || actionableCount === 0}
-        onClick={runImport}
+        onClick={() => void runImport()}
       >
-        Importar {actionableCount} {actionableCount === 1 ? "producto" : "productos"}
+        {importing && progress
+          ? `Importando ${progress.done}/${progress.total}…`
+          : `Importar ${actionableCount} ${actionableCount === 1 ? "producto" : "productos"}`}
       </Button>
     </div>
   ) : tab === "paste" ? (
@@ -285,11 +331,26 @@ export function BulkImportSheet({
           </div>
 
           <p className={styles.detectedMeta}>
-            Columnas detectadas: {parsed.detectedColumns.join(", ") || "Orden estándar"}
+            {parsed.headerRowNumber && parsed.headerRowNumber > 1 ? `Encabezados en fila ${parsed.headerRowNumber} · ` : ""}
+            Columnas: {parsed.detectedColumns.join(", ") || "Orden estándar"}
             {parsed.truncated ? ` · Se tomaron las primeras ${MAX_BULK_ROWS} filas.` : ""}
           </p>
 
-          {annotated.existingCount > 0 && (
+          {importing && progress && (
+            <div className={styles.progressBox} role="status">
+              <div className={styles.progressHead}>
+                <span>Guardando productos…</span>
+                <span className="num">
+                  {progress.done} / {progress.total} ({pct}%)
+                </span>
+              </div>
+              <div className={styles.progressTrack}>
+                <div className={styles.progressFill} style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          )}
+
+          {annotated.existingCount > 0 && !importing && (
             <div className={styles.optionsBox}>
               <div className={styles.optionRow}>
                 <span className={styles.optionLabel}>Productos ya existentes</span>
@@ -344,7 +405,7 @@ export function BulkImportSheet({
           )}
 
           <ul className={styles.previewList}>
-            {annotated.rows.map((r) => (
+            {annotated.visibleRows.map((r) => (
               <li key={r.rowNumber} className={cx(styles.previewRow, r.kind === "error" && styles.previewRowError)}>
                 <div className={styles.previewMain}>
                   <span className={styles.previewName}>{r.name || `Fila ${r.rowNumber}`}</span>
@@ -357,7 +418,7 @@ export function BulkImportSheet({
                       {r.category ?? "Sin categoría"}
                       {r.sku ? ` · ${r.sku}` : ""}
                       {r.cost > 0 ? ` · Costo ${formatUSD(r.cost)}` : ""}
-                      {r.stock !== null ? ` · Stock ${formatQty(r.stock)}` : ""}
+                      {r.stock !== null ? ` · Cant. ${formatQty(r.stock)}` : ""}
                     </span>
                   )}
                 </div>
@@ -375,6 +436,9 @@ export function BulkImportSheet({
                 </div>
               </li>
             ))}
+            {annotated.hiddenValidCount > 0 && (
+              <li className={styles.moreNote}>… y {annotated.hiddenValidCount} productos válidos más listos para importar.</li>
+            )}
           </ul>
 
           {error && <p className={styles.error}>{error}</p>}
@@ -460,8 +524,9 @@ export function BulkImportSheet({
           )}
 
           <p className={styles.columnsHint}>
-            <strong>Columnas reconocidas:</strong> <strong>nombre</strong> y <strong>precio</strong> (obligatorias), más{" "}
-            categoria, costo, stock, stock_minimo y sku. Acepta decimales con coma o punto.
+            <strong>Columnas reconocidas:</strong> <strong>Nombre</strong> y <strong>Precio / Precio unitario</strong>{" "}
+            (obligatorias), más Categoría, Costo unitario, Cant. / Stock, Stock mínimo, Código del producto / SKU y Notas.
+            Si el archivo trae título o totales arriba, se saltan automáticamente.
           </p>
 
           {error && <p className={styles.error}>{error}</p>}
