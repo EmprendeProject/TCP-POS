@@ -27,6 +27,11 @@
     height: 60px;
     padding: 5px 20px 5px 5px;
   }
+  /* En /vender escritorio el panel del carrito ocupa la derecha; ubicamos TCP AI a la izquierda. */
+  .fabPos {
+    right: auto;
+    left: 28px;
+  }
 }
 
 .fab:hover {
@@ -323,4 +328,290 @@
     opacity: 1;
     transform: scale(1);
   }
+}
+
+/* ---------- Tabs del sheet (Asistente / ChatGPT & MCP) ---------- */
+
+.sheetTabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.sheetTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.sheetTab svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sheetTabActive {
+  background: var(--ink);
+  color: #fff;
+}
+
+.sheetTabActive svg {
+  color: var(--lime);
+}
+
+/* ---------- Insignias de acciones ejecutadas ---------- */
+
+.actionBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.actionBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: var(--lime-soft);
+  color: var(--lime-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.actionBadge svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.6;
+}
+
+.actionBadgeErr {
+  background: var(--coral-soft);
+  color: #b4441c;
+}
+
+/* ---------- Panel Conectar ChatGPT / MCP ---------- */
+
+.connectWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.endpoints {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.endpointBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.endpointHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.miniCopy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.miniCopy svg {
+  width: 13px;
+  height: 13px;
+}
+
+.codeLine {
+  display: block;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.keysCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.keysTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.keysTitle svg {
+  width: 16px;
+  height: 16px;
+}
+
+.keyForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.keyInput {
+  flex: 1 1 180px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-size: 14px;
+  outline: none;
+}
+
+.keyInput:focus {
+  border-color: var(--ink);
+}
+
+.freshBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--lime-soft);
+  color: var(--lime-ink);
+}
+
+.freshLabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.freshCode {
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  word-break: break-all;
+}
+
+.keyErr {
+  color: #b4441c;
+  font-size: 13px;
+}
+
+.keysHint {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.keyList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.keyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px 9px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.keyMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.keyMain strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.keyMain span {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.keyRevoke {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  color: var(--coral);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.keyRevoke:hover:not(:disabled) {
+  background: var(--coral-soft);
+}
+
+.keyRevoke svg {
+  width: 14px;
+  height: 14px;
+}
+
+.guide {
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.guideTitle {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.guide ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+  color: var(--ink-2);
 }

@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/shell/app-shell";
+import { isGeminiConfigured } from "@/features/ai/gemini";
 import { resolveBrandAccent } from "@/lib/branding";
 import { getAppContext } from "@/lib/context";
 
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           rateUpdatedAt: ctx.rateUpdatedAt,
           autoRate: ctx.autoRate,
           cashOpen: ctx.openSession !== null,
+          aiConfigured: isGeminiConfigured(),
         }}
       >
         {children}

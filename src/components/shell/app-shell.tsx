@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, RefreshCw } from "lucide-react";
+import { AdminAiFab, type AiSheetTab } from "@/features/ai/ai-fab";
 import { syncAutoRateAction } from "@/features/settings/actions";
 import { ProfileSettingsSheet } from "@/features/settings/profile-sheet";
 import { cx } from "@/lib/cx";
@@ -23,6 +24,8 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
   const [menuOpen, setMenuOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiTab, setAiTab] = useState<AiSheetTab>("chat");
   const syncInFlight = useRef(false);
   const lastCheckAt = useRef(0);
 
@@ -200,6 +203,11 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
           setMenuOpen(false);
           setProfileOpen(true);
         }}
+        onOpenAiConnect={() => {
+          setMenuOpen(false);
+          setAiTab("connect");
+          setAiOpen(true);
+        }}
         pathname={pathname}
         info={info}
       />
@@ -212,6 +220,19 @@ export function AppShell({ info, children }: { info: ShellInfo; children: ReactN
         canEdit={canUpdateRate}
       />
       <ProfileSettingsSheet open={profileOpen} onClose={() => setProfileOpen(false)} info={info} />
+      {info.canManageBusiness && (
+        <AdminAiFab
+          businessName={info.businessName}
+          configured={info.aiConfigured}
+          isPos={isPos}
+          open={aiOpen}
+          onOpenChange={(next) => {
+            setAiOpen(next);
+            if (!next) setAiTab("chat");
+          }}
+          initialTab={aiTab}
+        />
+      )}
     </ShellContext.Provider>
   );
 }

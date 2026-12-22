@@ -1,3 +1,11 @@
+import {
+  executeAgentTool,
+  getWebToolSpecs,
+  type AgentToolSpec,
+  type JsonSchemaProp,
+  type UiAction,
+} from "@/features/agent/tools";
+import type { AgentExecutionContext } from "@/features/agent/keys";
 import type { BusinessAiSnapshot } from "./snapshot";
 
 export type AiChatTurn = {
@@ -5,37 +13,118 @@ export type AiChatTurn = {
   content: string;
 };
 
+export type ExecutedAiAction = {
+  tool: string;
+  label: string;
+  summary: string;
+  ok: boolean;
+  mutated?: boolean;
+};
+
 const PRIMARY_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+const FALLBACK_MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
+const MAX_TOOL_ROUNDS = 6;
 
 export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 
-function buildSystemInstruction(snapshot: BusinessAiSnapshot): string {
-  return [
-    `Eres TCP AI, el asistente gerencial de "${snapshot.business.name}" dentro de TCP POS (Venezuela).`,
-    "REGLAS:",
-    "1. Responde siempre en español claro, directo, ejecutivo y accionable.",
-    "2. Basa TODAS las cifras exclusivamente en los datos reales del JSON de abajo. Nunca inventes ventas, stock ni costos.",
-    "3. Si un indicador está en 0 o aún no hay suficientes ventas, dilo con transparencia y sugiere el próximo paso práctico.",
-    "4. Al mencionar dinero, muestra USD ($) y cuando ayude agrega su equivalente en Bolívares (Bs) usando la tasa activa.",
-    "5. Eres de solo lectura: nunca digas que ya modificaste stock, precios o caja; recomienda la acción para que el administrador la ejecute.",
-    "6. Mantén tus respuestas concisas, bien estructuradas con viñetas cortas y fáciles de leer en celular o PC.",
-    "",
-    "=== DATOS EN VIVO DEL NEGOCIO ===",
-    JSON.stringify(snapshot),
-  ].join("\n");
+type GeminiSchema = {
+  type: "OBJECT" | "STRING" | "NUMBER" | "INTEGER" | "BOOLEAN" | "ARRAY";
+  description?: string;
+  enum?: string[];
+  items?: GeminiSchema;
+  properties?: Record<string, GeminiSchema>;
+  required?: string[];
+};
+
+const TYPE_MAP: Record<JsonSchemaProp["type"], GeminiSchema["type"]> = {
+  string: "STRING",
+  number: "NUMBER",
+  integer: "INTEGER",
+  boolean: "BOOLEAN",
+  array: "ARRAY",
+  object: "OBJECT",
+};
+
+function toGeminiSchema(prop: JsonSchemaProp): GeminiSchema {
+  const out: GeminiSchema = {
+    type: TYPE_MAP[prop.type],
+    description: prop.description,
+  };
+  if (prop.enum) out.enum = prop.enum;
+  if (prop.items) out.items = toGeminiSchema(prop.items);
+  if (prop.properties) {
+    out.properties = Object.fromEntries(
+      Object.entries(prop.properties).map(([k, v]) => [k, toGeminiSchema(v)])
+    );
+  }
+  if (prop.required && prop.required.length > 0) out.required = prop.required;
+  return out;
 }
 
-async function callGeminiModel(params: {
+function buildFunctionDeclarations(specs: AgentToolSpec[]) {
+  return specs.map((spec) => {
+    const propEntries = Object.entries(spec.parameters.properties);
+    const decl: Record<string, unknown> = {
+      name: spec.name,
+      description: spec.description,
+    };
+    if (propEntries.length > 0) {
+      decl.parameters = {
+        type: "OBJECT",
+        properties: Object.fromEntries(propEntries.map(([k, v]) => [k, toGeminiSchema(v)])),
+        ...(spec.parameters.required && spec.parameters.required.length > 0
+          ? { required: spec.parameters.required }
+          : {}),
+      };
+    }
+    return decl;
+  });
+}
+
+function buildSystemInstruction(snapshot: BusinessAiSnapshot, currentPath?: string): string {
+  return [
+    `Eres TCP AI, el asistente operativo y gerencial de "${snapshot.business.name}" dentro de TCP POS (Venezuela).`,
+    currentPath ? `El administrador se encuentra actualmente en la pantalla: ${currentPath}.` : "",
+    "CAPACIDADES Y REGLAS:",
+    "1. Responde siempre en español claro, directo, práctico y conciso (fácil de leer en celular o PC).",
+    "2. TIENES HERRAMIENTAS REALES para operar el POS directamente sin pedir confirmación previa cuando el usuario te pida una acción clara (crear/editar productos, armar combos, ajustar stock, actualizar tasa BCV/USDT/manual, registrar ventas, abrir/cerrar caja, gestionar pedidos del catálogo, activar el catálogo, navegar a pantallas o cargar el carrito en Vender).",
+    "3. Si te falta un dato obligatorio e imposible de deducir (por ejemplo, el precio de un producto nuevo o cuánto efectivo contó para cerrar caja), pregunta breve y puntualmente antes de ejecutar.",
+    "4. Antes de armar un combo o editar un producto cuyo nombre pueda ser aproximado, puedes llamar primero a search_products para confirmar los nombres exactos o pasar el nombre directo si es claro.",
+    "5. Nunca inventes cifras ni digas que hiciste una acción si la herramienta falló o no la llamaste.",
+    "6. Al mencionar dinero, muestra USD ($) y cuando ayude agrega su equivalente en Bolívares (Bs) usando la tasa activa.",
+    "7. Si el usuario pide ayuda sobre cómo usar una función del POS, explícaselo en 2-4 pasos claros y ofrécele hacerlo tú mismo o llevarlo a esa pantalla con navigate_app.",
+    "",
+    "=== CONTEXTO EN VIVO DEL NEGOCIO ===",
+    JSON.stringify(snapshot),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+type GeminiPart = {
+  text?: string;
+  thought?: boolean;
+  thoughtSignature?: string;
+  functionCall?: { name: string; args?: Record<string, unknown> };
+  functionResponse?: { name: string; response: Record<string, unknown> };
+};
+
+type GeminiContent = {
+  role: "user" | "model";
+  parts: GeminiPart[];
+};
+
+async function callGeminiStep(params: {
   apiKey: string;
   model: string;
   systemInstruction: string;
-  contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }>;
-}): Promise<{ ok: true; text: string } | { ok: false; status: number; message: string }> {
+  contents: GeminiContent[];
+  functionDeclarations: Record<string, unknown>[];
+}): Promise<{ ok: true; content: GeminiContent } | { ok: false; status: number; message: string }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25_000);
+  const timer = setTimeout(() => controller.abort(), 28_000);
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.model)}:generateContent`,
@@ -49,16 +138,17 @@ async function callGeminiModel(params: {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: params.systemInstruction }] },
           contents: params.contents,
+          tools: [{ functionDeclarations: params.functionDeclarations }],
           generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 1200,
+            temperature: 0.2,
+            maxOutputTokens: 1400,
           },
         }),
       }
     );
 
     const json = (await res.json().catch(() => ({}))) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{ content?: GeminiContent }>;
       error?: { message?: string };
     };
 
@@ -66,35 +156,148 @@ async function callGeminiModel(params: {
       return { ok: false, status: res.status, message: json.error?.message ?? `Error HTTP ${res.status}` };
     }
 
-    const text = (json.candidates?.[0]?.content?.parts ?? [])
-      .map((p) => p.text ?? "")
-      .join("")
-      .trim();
-
-    if (!text) {
+    const content = json.candidates?.[0]?.content;
+    if (!content || !Array.isArray(content.parts) || content.parts.length === 0) {
       return { ok: false, status: 502, message: "El modelo no devolvió respuesta." };
     }
-    return { ok: true, text };
+    return { ok: true, content: { role: "model", parts: content.parts } };
   } catch (err) {
-    const message = err instanceof Error && err.name === "AbortError" ? "La consulta tardó demasiado." : "No se pudo conectar con Gemini.";
+    const message =
+      err instanceof Error && err.name === "AbortError"
+        ? "La consulta tardó demasiado."
+        : "No se pudo conectar con Gemini.";
     return { ok: false, status: 504, message };
   } finally {
     clearTimeout(timer);
   }
 }
 
-export async function askBusinessAi(params: {
+async function runWithModel(params: {
+  apiKey: string;
+  model: string;
+  systemInstruction: string;
+  initialContents: GeminiContent[];
+  functionDeclarations: Record<string, unknown>[];
+  agentCtx: AgentExecutionContext;
+  toolLabelByName: Map<string, string>;
+}): Promise<
+  | {
+      ok: true;
+      answer: string;
+      actions: ExecutedAiAction[];
+      uiActions: UiAction[];
+      mutated: boolean;
+    }
+  | { ok: false; status: number; message: string }
+> {
+  const contents: GeminiContent[] = [...params.initialContents];
+  const actions: ExecutedAiAction[] = [];
+  const uiActions: UiAction[] = [];
+  let mutated = false;
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    const step = await callGeminiStep({
+      apiKey: params.apiKey,
+      model: params.model,
+      systemInstruction: params.systemInstruction,
+      contents,
+      functionDeclarations: params.functionDeclarations,
+    });
+    if (!step.ok) return step;
+
+    const modelContent = step.content;
+    const calls = modelContent.parts.filter(
+      (p): p is GeminiPart & { functionCall: { name: string; args?: Record<string, unknown> } } =>
+        Boolean(p.functionCall?.name)
+    );
+
+    if (calls.length === 0) {
+      const answer = modelContent.parts
+        .filter((p) => !p.thought && typeof p.text === "string")
+        .map((p) => p.text ?? "")
+        .join("")
+        .trim();
+      return {
+        ok: true,
+        answer:
+          answer ||
+          (actions.length > 0
+            ? `Listo: ${actions.map((a) => a.summary).join(" · ")}.`
+            : "Listo."),
+        actions,
+        uiActions,
+        mutated,
+      };
+    }
+
+    // Preservamos el turno exacto del modelo (incluyendo thoughtSignature si aplica).
+    contents.push(modelContent);
+
+    const responseParts: GeminiPart[] = [];
+    for (const part of calls) {
+      const toolName = part.functionCall.name;
+      const toolArgs = part.functionCall.args ?? {};
+      const res = await executeAgentTool(toolName, toolArgs, params.agentCtx);
+
+      actions.push({
+        tool: toolName,
+        label: params.toolLabelByName.get(toolName) ?? toolName,
+        summary: res.summary,
+        ok: res.ok,
+        mutated: res.mutated,
+      });
+      if (res.mutated) mutated = true;
+      if (res.uiAction) uiActions.push(res.uiAction);
+
+      responseParts.push({
+        functionResponse: {
+          name: toolName,
+          response: res.ok
+            ? { ok: true, summary: res.summary, data: res.data ?? {} }
+            : { ok: false, summary: res.summary, error: res.error ?? "Error ejecutando acción." },
+        },
+      });
+    }
+
+    contents.push({ role: "user", parts: responseParts });
+  }
+
+  return {
+    ok: true,
+    answer:
+      actions.length > 0
+        ? `Ejecuté las acciones solicitadas: ${actions.map((a) => a.summary).join(" · ")}.`
+        : "No pude completar todos los pasos. Intenta pedir una acción a la vez.",
+    actions,
+    uiActions,
+    mutated,
+  };
+}
+
+export async function runBusinessAiAgent(params: {
   question: string;
   history?: AiChatTurn[];
+  currentPath?: string;
   snapshot: BusinessAiSnapshot;
-}): Promise<{ answer: string; modelUsed: string }> {
+  agentCtx: AgentExecutionContext;
+}): Promise<{
+  answer: string;
+  modelUsed: string;
+  actions: ExecutedAiAction[];
+  uiActions: UiAction[];
+  mutated: boolean;
+}> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY no está configurada en el servidor (.env.local / Vercel).");
   }
 
-  const systemInstruction = buildSystemInstruction(params.snapshot);
-  const contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }> = [
+  const specs = getWebToolSpecs();
+  const functionDeclarations = buildFunctionDeclarations(specs);
+  const toolLabelByName = new Map(specs.map((s) => [s.name, s.label]));
+  const systemInstruction = buildSystemInstruction(params.snapshot, params.currentPath);
+
+  const initialContents: GeminiContent[] = [
     ...(params.history ?? []).slice(-8).map((turn) => ({
       role: (turn.role === "assistant" ? "model" : "user") as "user" | "model",
       parts: [{ text: turn.content }],
@@ -106,12 +309,25 @@ export async function askBusinessAi(params: {
   let lastError = "No se pudo consultar TCP AI en este momento.";
 
   for (const model of modelsToTry) {
-    const result = await callGeminiModel({ apiKey, model, systemInstruction, contents });
+    const result = await runWithModel({
+      apiKey,
+      model,
+      systemInstruction,
+      initialContents,
+      functionDeclarations,
+      agentCtx: params.agentCtx,
+      toolLabelByName,
+    });
     if (result.ok) {
-      return { answer: result.text, modelUsed: model };
+      return {
+        answer: result.answer,
+        modelUsed: model,
+        actions: result.actions,
+        uiActions: result.uiActions,
+        mutated: result.mutated,
+      };
     }
     lastError = result.message;
-    // Solo reintentar con fallback en sobrecarga, rate limit o modelo no disponible.
     if (![404, 429, 500, 502, 503, 504].includes(result.status)) {
       break;
     }

@@ -5,8 +5,8 @@ import { getSupabaseConfig } from "./config";
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
 const PUBLIC_PATHS = ["/login", "/registro"];
-// Rutas accesibles con o sin sesión iniciada (invitaciones y catálogo público /catalogo/[slug]).
-const OPEN_PATHS = ["/unirme", "/catalogo/"];
+// Rutas accesibles con o sin sesión (invitaciones, catálogo público /catalogo/[slug] y API/MCP con Bearer token).
+const OPEN_PATHS = ["/unirme", "/catalogo/", "/api/agent", "/api/mcp"];
 
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;

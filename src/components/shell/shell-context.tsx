@@ -24,6 +24,7 @@ export type ShellInfo = {
   rateUpdatedAt: string | null;
   autoRate: AutoRateConfig;
   cashOpen: boolean;
+  aiConfigured: boolean;
 };
 
 export type ShellApi = {

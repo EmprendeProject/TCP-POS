@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { BookOpen, LogOut, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
+import { BookOpen, LogOut, Plug, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
 import { signOutAction } from "@/features/auth/actions";
 import { cx } from "@/lib/cx";
 import { formatRate } from "@/lib/format";
@@ -18,6 +18,7 @@ export function MenuSheet({
   onClose,
   onOpenRate,
   onOpenProfile,
+  onOpenAiConnect,
   pathname,
   info,
 }: {
@@ -25,6 +26,7 @@ export function MenuSheet({
   onClose: () => void;
   onOpenRate: () => void;
   onOpenProfile: () => void;
+  onOpenAiConnect: () => void;
   pathname: string;
   info: ShellInfo;
 }) {
@@ -127,6 +129,18 @@ export function MenuSheet({
           >
             {onTeamPage ? "Abierto" : "Gestionar"}
           </ButtonLink>
+        </div>
+      )}
+
+      {info.canManageBusiness && (
+        <div className={styles.row}>
+          <div>
+            <p className={styles.rowLabel}>Agentes IA (ChatGPT / MCP)</p>
+            <p className={styles.rowValue}>API Keys y conexión remota</p>
+          </div>
+          <Button variant="soft" size="sm" icon={<Plug />} onClick={onOpenAiConnect}>
+            Conectar
+          </Button>
         </div>
       )}
 

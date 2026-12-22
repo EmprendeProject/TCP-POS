@@ -20,7 +20,6 @@ import { Pill, type PillTone } from "@/components/ui/pill";
 import { ProductThumb } from "@/components/ui/product-thumb";
 import { PageHeader } from "@/components/shell/page-header";
 import { RateChip } from "@/components/shell/rate-chip";
-import { AdminAiFab } from "@/features/ai/ai-fab";
 import { PaymentDonut } from "./payment-donut";
 import type { HomeData } from "./queries";
 import { WeekChart } from "./week-chart";
@@ -33,10 +32,9 @@ export const SALE_STATUS: Record<string, { label: string; tone: PillTone }> = {
   refunded: { label: "Devuelta", tone: "blue" },
 };
 
-export function HomeView({ ctx, data, aiConfigured }: { ctx: AppContext; data: HomeData; aiConfigured: boolean }) {
+export function HomeView({ ctx, data }: { ctx: AppContext; data: HomeData }) {
   const change = data.yesterdaySales > 0 ? ((data.todaySales - data.yesterdaySales) / data.yesterdaySales) * 100 : null;
   const average = data.todayCount > 0 ? data.todaySales / data.todayCount : 0;
-  const showAdminAi = ctx.isOwner || ctx.roleCode === "superadmin" || ctx.roleCode === "admin";
 
   return (
     <>
@@ -157,8 +155,6 @@ export function HomeView({ ctx, data, aiConfigured }: { ctx: AppContext; data: H
           </div>
         </Card>
       </div>
-
-      {showAdminAi && <AdminAiFab businessName={ctx.businessName} configured={aiConfigured} />}
     </>
   );
 }
