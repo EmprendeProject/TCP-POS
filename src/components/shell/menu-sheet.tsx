@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { LogOut, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
+import { BookOpen, LogOut, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
 import { signOutAction } from "@/features/auth/actions";
 import { cx } from "@/lib/cx";
 import { formatRate } from "@/lib/format";
@@ -34,7 +34,9 @@ export function MenuSheet({
   );
   const canUpdateRate = hasPermission(info.permissions, "currency.update");
   const canOperateCash = hasPermission(info.permissions, "cash.operate");
+  const canViewCatalog = hasPermission(info.permissions, "inventory.view");
   const canManageTeam = hasPermission(info.permissions, "employees.manage");
+  const onCatalogPage = isActivePath(pathname, "/catalogo");
   const onTeamPage = isActivePath(pathname, "/equipo");
 
   return (
@@ -89,6 +91,24 @@ export function MenuSheet({
           <Pill tone={info.cashOpen ? "lime" : "neutral"} dot>
             {info.cashOpen ? "En turno" : "Sin turno"}
           </Pill>
+        </div>
+      )}
+
+      {canViewCatalog && (
+        <div className={styles.row}>
+          <div>
+            <p className={styles.rowLabel}>Catálogo y lista de precios</p>
+            <p className={styles.rowValue}>Enlace online, PDF y pedidos</p>
+          </div>
+          <ButtonLink
+            href="/catalogo"
+            variant={onCatalogPage ? "dark" : "soft"}
+            size="sm"
+            icon={<BookOpen />}
+            onClick={onClose}
+          >
+            {onCatalogPage ? "Abierto" : "Abrir"}
+          </ButtonLink>
         </div>
       )}
 

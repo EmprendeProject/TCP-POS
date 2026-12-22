@@ -29,6 +29,7 @@ export type AppContext = {
   avatarUrl: string | null;
   businessId: string;
   businessName: string;
+  businessSlug: string;
   businessLogoUrl: string | null;
   businessTaxId: string | null;
   businessPhone: string | null;
@@ -77,7 +78,7 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
       .maybeSingle(),
     supabase
       .from("businesses")
-      .select("id, name, owner_user_id, logo_url, tax_id, phone, address, branding_json")
+      .select("id, name, slug, owner_user_id, logo_url, tax_id, phone, address, branding_json")
       .eq("is_active", true)
       .order("created_at"),
   ]);
@@ -164,6 +165,7 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
     avatarUrl: profile?.avatar_url ?? null,
     businessId: business.id,
     businessName: business.name,
+    businessSlug: business.slug,
     businessLogoUrl: business.logo_url ?? null,
     businessTaxId: business.tax_id ?? null,
     businessPhone: business.phone ?? null,

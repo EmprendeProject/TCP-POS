@@ -1,0 +1,773 @@
+.tabs {
+  margin-bottom: 18px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------- Hero enlace público ---------- */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--r-xl);
+  background: var(--dock);
+  color: #fff;
+}
+
+@media (min-width: 768px) {
+  .hero {
+    padding: 24px;
+  }
+}
+
+.heroTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.heroTitleWrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.heroIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.heroIcon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.heroHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.heroHeading h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.heroSub {
+  margin-top: 4px;
+  color: var(--dock-ink);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.heroSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 14px 0 8px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 0.16s ease;
+}
+
+.heroSwitch:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.heroSwitchTrack {
+  display: inline-flex;
+  align-items: center;
+  width: 36px;
+  height: 22px;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.25);
+  transition: background-color 0.18s ease;
+}
+
+.heroSwitchThumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s var(--ease-out);
+}
+
+.heroSwitchOn .heroSwitchTrack {
+  background: var(--lime);
+}
+
+.heroSwitchOn .heroSwitchThumb {
+  background: var(--ink);
+  transform: translateX(14px);
+}
+
+.linkBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.linkIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--lime);
+}
+
+.linkIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.linkText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkCopy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: transform 0.15s var(--ease-out);
+}
+
+.linkCopy:active {
+  transform: scale(0.96);
+}
+
+.linkCopy svg {
+  width: 15px;
+  height: 15px;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heroOutline {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.heroOutline:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.heroStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heroStats span {
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--dock-ink);
+  font-size: 12.5px;
+}
+
+.warnBox {
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 13.5px;
+}
+
+/* ---------- Tarjetas y formulario ---------- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+
+.cardHead h3 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.cardHead p {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.toggleList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  text-align: left;
+  transition: background-color 0.15s ease;
+}
+
+.toggleRow:hover {
+  background: var(--surface-3);
+}
+
+.toggleText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.toggleText strong {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.toggleText span {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.switchTrack {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  transition: background-color 0.18s ease;
+}
+
+.switchThumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(14, 14, 29, 0.2);
+  transition: transform 0.18s var(--ease-out);
+}
+
+.switchTrackOn {
+  background: var(--ink);
+}
+
+.switchTrackOn .switchThumb {
+  background: var(--lime);
+  transform: translateX(16px);
+}
+
+.formFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+.error {
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--coral-soft);
+  color: #b4441c;
+  font-size: 14px;
+}
+
+/* ---------- Lista de precios / Exportación ---------- */
+
+.exportTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.seg {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.segBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.segBtn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.segBtnActive {
+  background: var(--ink);
+  color: #fff;
+}
+
+.segBtnActive svg {
+  color: var(--lime);
+}
+
+.exportActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.filterPill svg {
+  width: 14px;
+  height: 14px;
+}
+
+.filterPillActive {
+  background: var(--lime-soft);
+  color: var(--lime-ink);
+}
+
+.catFilter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.catFilterLabel {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.catChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.catChip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.catChipActive {
+  background: var(--ink);
+  color: #fff;
+}
+
+.previewMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.previewStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.previewGroup {
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.previewGroupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.previewGroupHead h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.previewGroupHead span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.priceList {
+  display: flex;
+  flex-direction: column;
+}
+
+.priceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.priceRow:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.rowOut {
+  opacity: 0.55;
+}
+
+.priceRowMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.priceRowTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.priceRowSub {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.priceRowValues {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.priceRowValues strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.priceRowValues span {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.visualGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 768px) {
+  .visualGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1120px) {
+  .visualGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.visualCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.visualThumb {
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  border-radius: 12px;
+  font-size: 24px;
+}
+
+.visualBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.visualBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.visualName {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.visualSub {
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.visualPrices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.visualPrices strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.visualPrices span {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* ---------- Bandeja de pedidos ---------- */
+
+.orderList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.orderCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.orderHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.orderTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+}
+
+.orderDate {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.orderTotal {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.orderTotal strong {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.orderTotal span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.orderCustomer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+}
+
+.orderBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.orderBadge svg {
+  width: 13px;
+  height: 13px;
+}
+
+.orderAddress {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.orderAddress svg {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  flex: none;
+}
+
+.orderItems {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.orderItems li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.orderNote {
+  padding: 9px 12px;
+  border-radius: var(--r-sm);
+  background: var(--lime-soft);
+  color: var(--lime-ink);
+  font-size: 13.5px;
+}
+
+.orderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}

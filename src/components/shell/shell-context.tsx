@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { House, Package, ShoppingBag, Users, Wallet, type LucideIcon } from "lucide-react";
+import { BookOpen, House, Package, ShoppingBag, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { AutoRateConfig } from "@/features/settings/rates";
 import type { PermissionCode } from "@/lib/permissions";
 
@@ -55,6 +55,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/vender", label: "Vender", icon: ShoppingBag, permission: "pos.sell" },
   { href: "/caja", label: "Caja", icon: Wallet, permission: "cash.operate" },
   { href: "/inventario", label: "Inventario", icon: Package, permission: "inventory.view" },
+  { href: "/catalogo", label: "Catálogo", icon: BookOpen, permission: "inventory.view", inMobileDock: false },
   { href: "/equipo", label: "Equipo", icon: Users, permission: "employees.manage", inMobileDock: false },
 ];
 

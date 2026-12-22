@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Boxes, Layers, Package, Plus, Search, TriangleAlert, Upload, Wallet } from "lucide-react";
+import { BookOpen, Boxes, Layers, Package, Plus, Search, TriangleAlert, Upload, Wallet } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { formatQty, formatUSD } from "@/lib/format";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Chips, SearchField } from "@/components/ui/chips";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconButton } from "@/components/ui/icon-button";
+import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { Pill } from "@/components/ui/pill";
 import { ProductThumb } from "@/components/ui/product-thumb";
 import { Sheet } from "@/components/ui/sheet";
@@ -99,31 +99,41 @@ export function InventoryView({
       <PageHeader
         title="Inventario"
         right={
-          canManageProducts ? (
-            <div className={styles.headerTools}>
-              <IconButton label="Importar inventario masivo" onClick={() => setBulkOpen(true)}>
-                <Upload />
-              </IconButton>
-              <IconButton label="Nuevo producto o combo" variant="lime" onClick={() => openNew("simple")}>
-                <Plus />
-              </IconButton>
-            </div>
-          ) : undefined
+          <div className={styles.headerTools}>
+            <IconLink href="/catalogo" label="Catálogo y lista de precios">
+              <BookOpen />
+            </IconLink>
+            {canManageProducts && (
+              <>
+                <IconButton label="Importar inventario masivo" onClick={() => setBulkOpen(true)}>
+                  <Upload />
+                </IconButton>
+                <IconButton label="Nuevo producto o combo" variant="lime" onClick={() => openNew("simple")}>
+                  <Plus />
+                </IconButton>
+              </>
+            )}
+          </div>
         }
         actions={
-          canManageProducts ? (
-            <>
-              <Button variant="outline" icon={<Upload />} onClick={() => setBulkOpen(true)}>
-                Importar masivo
-              </Button>
-              <Button variant="outline" icon={<Layers />} onClick={() => openNew("combo")}>
-                Nuevo combo
-              </Button>
-              <Button icon={<Plus />} onClick={() => openNew("simple")}>
-                Nuevo producto
-              </Button>
-            </>
-          ) : undefined
+          <>
+            <ButtonLink href="/catalogo" variant="outline" icon={<BookOpen />}>
+              Catálogo
+            </ButtonLink>
+            {canManageProducts && (
+              <>
+                <Button variant="outline" icon={<Upload />} onClick={() => setBulkOpen(true)}>
+                  Importar masivo
+                </Button>
+                <Button variant="outline" icon={<Layers />} onClick={() => openNew("combo")}>
+                  Nuevo combo
+                </Button>
+                <Button icon={<Plus />} onClick={() => openNew("simple")}>
+                  Nuevo producto
+                </Button>
+              </>
+            )}
+          </>
         }
       />
 
